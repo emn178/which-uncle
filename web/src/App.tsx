@@ -46,6 +46,13 @@ const setLangInAddress = (lang: Lang) => {
 {
   const asked = langNamed(new URLSearchParams(window.location.search).get('lang')) ?? langInAddress();
   if (asked && window.location.pathname !== `/${asked}/`) setLangInAddress(asked);
+  // A language is never compared with itself.
+  const vs = new URLSearchParams(window.location.search).get('vs');
+  if (vs && langNamed(vs) === (asked ?? langInAddress())) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('vs');
+    window.history.replaceState(null, '', url);
+  }
 }
 
 /** `?me=f` shows the standard chart as a woman sees it, `?me=m` as a man does. */

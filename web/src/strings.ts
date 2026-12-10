@@ -248,7 +248,7 @@ export const STRINGS: Record<Lang, Strings> = {
           h: '資料怎麼來的',
           p: [
             '稱謂由 AI 依公開來源逐條查對後整理：華語以教育部的辭典和附錄的親屬稱呼表為主，日語和韓語以各自的辭典和官方用語指引為主，再用維基百科、Wiktionary 等交叉比對。沒有經過語言學者審閱，可能有錯。',
-            '來源之間說法不一的稱呼會照實標示「說法不一」並列出其他說法；查不到確立稱呼的關係不會硬湊一個詞，而是直接寫出關係。',
+            '來源之間說法不一的稱呼會標為「可信度低」，並在備註說明、列出其他說法；查不到確立稱呼的關係不會硬湊一個詞，而是直接寫出關係。',
           ],
         },
         {
@@ -401,7 +401,7 @@ export const STRINGS: Record<Lang, Strings> = {
           h: 'Where the terms come from',
           p: [
             'The terms were compiled by AI, checked entry by entry against public sources: Taiwan Ministry of Education dictionaries and their kinship tables for Mandarin, the American Heritage Dictionary and genealogical references for English, dictionaries and official usage guides for Japanese and Korean, cross-checked with Wikipedia and Wiktionary. No linguist has reviewed them, and there may be mistakes.',
-            'Where sources disagree, the term is marked as contested and the alternatives are listed. Where no established term was found, the relationship is spelled out rather than given an invented word.',
+            'Where sources disagree, the term is marked low confidence, the note says so, and the alternatives are listed. Where no established term was found, the relationship is spelled out rather than given an invented word.',
           ],
         },
         {

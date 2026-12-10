@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { label } from '../src/engine.ts';
 import type { Age, Pack, Rel, Sex, Step } from '../src/engine.ts';
 import { enUS } from '../src/packs/en-US.ts';
+import { jaJP } from '../src/packs/ja-JP.ts';
+import { koKR } from '../src/packs/ko-KR.ts';
+import { zhCN } from '../src/packs/zh-CN.ts';
 import { zhTW } from '../src/packs/zh-TW.ts';
 import { resolveSource } from '../src/sources.ts';
 
@@ -22,7 +25,7 @@ function path(code: string): Step[] {
 const term = (pack: Pack, code: string, ego: Sex = 'M') => label(pack, path(code), ego).term;
 
 test('every cited source key resolves to a title and a URL', () => {
-  for (const pack of [zhTW, enUS]) {
+  for (const pack of [zhTW, zhCN, enUS, jaJP, koKR]) {
     for (const rule of pack.rules) {
       for (const key of rule.sources ?? []) {
         const s = resolveSource(key);
@@ -39,6 +42,16 @@ test('only the step relations are still unchecked; everything else has sources',
     for (const rule of pack.rules) {
       if (rule.confidence) assert.ok((rule.sources ?? []).length > 0, `${pack.id} ${rule.kin}`);
       if (rule.confidence === 'high') assert.ok(rule.sources!.length >= 2 || pack.id === 'en-US', `${pack.id} ${rule.kin}`);
+    }
+  }
+});
+
+test('every pack: a rule with a confidence has sources, and one without a confidence has none to show', () => {
+  for (const pack of [zhTW, zhCN, enUS, jaJP, koKR]) {
+    assert.ok(pack.rules.length > 0 && pack.selfTerm && pack.joiner !== undefined, pack.id);
+    for (const rule of pack.rules) {
+      assert.ok(rule.term, `${pack.id} ${rule.kin}`);
+      if (rule.confidence) assert.ok((rule.sources ?? []).length > 0, `${pack.id} ${rule.kin}`);
     }
   }
 });
