@@ -153,3 +153,11 @@ export const chartFamily: Family = { people, couples };
 
 /** The five men English calls "uncle". */
 export const CHART_UNCLES = ['f_eb', 'f_yb', 'm_b', 'f_z_h', 'm_z_h'];
+
+/** Where each position sits on the chart: the layout keeps these blocks together whoever is looking. */
+export function chartSideOf(id: string): 'self' | 'paternal' | 'maternal' | 'spouse' {
+  if (id.startsWith('sp_')) return 'spouse';
+  if (id === 'f' || /^(ff|fm|f_|tang|biao_g)/.test(id)) return 'paternal';
+  if (id === 'm' || /^(mf|mm|m_|biao_j|biao_y)/.test(id)) return 'maternal';
+  return 'self';
+}

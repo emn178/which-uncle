@@ -1,0 +1,22 @@
+{
+  "name": "which-uncle",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  // The site lives in web/ and imports the kinship engine from kinship/,
+  // so the build starts at the repository root.
+  "deploy": {
+    "install": "npm ci && npm --prefix web ci",
+    "build": "npm run build",
+    "output_directory": "web/dist"
+  },
+  "backend": {
+    "auth": {
+      "appName": "Which Uncle?",
+      "emailAndPassword": { "enabled": true },
+      // Sign in with a code sent by email, so nobody has to keep a password.
+      "plugins": { "emailOtp": { "enabled": true } }
+    }
+  }
+}

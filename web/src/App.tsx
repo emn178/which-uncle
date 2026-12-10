@@ -1,7 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { labelAll, labelFor, relate, spellOut } from '../../kinship/src/engine.ts';
 import type { Family, Label, Pack, Rule, Sex } from '../../kinship/src/engine.ts';
-import { CHART_ME as ME, CHART_SPOUSE as SPOUSE, chartFamily } from '../../kinship/src/chart-family.ts';
+import { CHART_ME as ME, chartFamily, chartSideOf } from '../../kinship/src/chart-family.ts';
+import { sidesFor } from '../../kinship/src/sides.ts';
+import { ME_ONLY, NAME_MAX, applyEdits, isEdited, nextId, noEdits, removePerson } from '../../kinship/src/my-family.ts';
+import type { AddRel, Edits, MyFamily } from '../../kinship/src/my-family.ts';
+import { loadLocal, saveLocal } from './store.ts';
+import type { Mode, Saved } from './store.ts';
+import { AccountRow, SignInDialog } from './Account.tsx';
+import type { Sync } from './Account.tsx';
+import { createFamily, currentUser, hasBackend, loadFamily, loadShared, saveFamily, signOut } from './cloud.ts';
+import type { User } from './cloud.ts';
+
+/** The share id in the address, when the page was opened from someone's share link. */
+const SHARE_ID = new URLSearchParams(window.location.search).get('f') ?? '';
+
+/** The standard chart is for looking terms up: every position is there and none can be changed. */
+const STANDARD: MyFamily = { family: chartFamily, rootOf: (id) => id, canAdd: () => [] };
 import { enUS } from '../../kinship/src/packs/en-US.ts';
 import { zhTW } from '../../kinship/src/packs/zh-TW.ts';
 import { resolveSource } from '../../kinship/src/sources.ts';
@@ -19,10 +34,11 @@ const termLang = (pack: Pack) => (pack.id === 'zh-TW' ? 'zh-Hant' : 'en');
 /** The chart with me as a man or a woman; my spouse flips with me. */
 function withSex(family: Family, sex: Sex): Family {
   if (sex === 'M') return family;
+  const spouse = family.couples.find((c) => c.includes(ME))?.find((id) => id !== ME);
   return {
     ...family,
     people: family.people.map((p) =>
-      p.id === ME ? { ...p, sex: 'F' as Sex } : p.id === SPOUSE ? { ...p, sex: 'M' as Sex } : p,
+      p.id === ME ? { ...p, sex: 'F' as Sex } : p.id === spouse ? { ...p, sex: 'M' as Sex } : p,
     ),
   };
 }
@@ -31,15 +47,45 @@ export function App() {
   const [lang, setLang] = useState<Lang>(() => (navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en'));
   const [compareId, setCompareId] = useState('');
   const [selected, setSelected] = useState('');
-  const [sex, setSex] = useState<Sex>('M');
+  const [saved] = useState(loadLocal);
+  const [sex, setSex] = useState<Sex>(saved.sex);
+  const [mode, setMode] = useState<Mode>(saved.mode);
+  // A family opened from a share link: shown as it is, and never mixed with my own.
+  const [shared, setShared] = useState<Saved | null>(null);
+  const [sharedMissing, setSharedMissing] = useState(false);
+  const mineMode = !!shared || mode === 'mine';
+  const canEdit = mineMode && !shared;
+  // My own family: it starts as just me, and relatives are added beside whoever is already there.
+  const [ownEdits, setEdits] = useState<Edits>(saved.edits);
+  const edits = shared ? shared.edits : ownEdits;
+  useEffect(() => saveLocal({ mode, sex, edits: ownEdits }), [mode, sex, ownEdits]);
   const t = STRINGS[lang];
   const pack = PACKS[t.packId];
   const compare = compareId && compareId !== pack.id ? PACKS[compareId] : undefined;
 
-  const family = useMemo(() => withSex(chartFamily, sex), [sex]);
-  const mine = useMemo(() => labelAll(family, ME, pack), [family, pack]);
-  const theirs = useMemo(() => (compare ? labelAll(family, ME, compare) : undefined), [family, compare]);
-  const steps = selected ? relate(family, ME, selected) : null;
+  const my = useMemo(() => (mineMode ? applyEdits(ME_ONLY, edits, ME) : STANDARD), [mineMode, edits]);
+  const family = useMemo(() => withSex(my.family, shared ? shared.sex : sex), [my, sex, shared]);
+  // The blocks the chart is arranged in: drawn by hand for the standard chart, by side of my family for my own.
+  const blockOf = useMemo(() => {
+    if (!mineMode) return chartSideOf;
+    const blocks = sidesFor(family, ME);
+    return (id: string) => blocks.get(id) ?? 'other';
+  }, [mineMode, family]);
+  const names = mineMode ? edits.names : undefined;
+  // Whose eyes the chart is seen through. It opens on the middle of the chart; anyone can be picked.
+  const [ego, setEgo] = useState(ME);
+  // Taking people away can cut off whoever was looking; go back to the middle of the chart.
+  useEffect(() => {
+    if (!family.people.some((p) => p.id === ego)) setEgo(ME);
+  }, [family, ego]);
+  const mine = useMemo(() => labelAll(family, ego, pack), [family, ego, pack]);
+  const theirs = useMemo(() => (compare ? labelAll(family, ego, compare) : undefined), [family, ego, compare]);
+  const steps = selected ? relate(family, ego, selected) : null;
+  const sides = useMemo(() => sidesFor(family, ego), [family, ego]);
+  const sideOf = useMemo(() => (id: string) => sides.get(id) ?? 'other', [sides]);
+  const usedSides = useMemo(() => new Set(sides.values()), [sides]);
+  /** What the middle of the chart calls the person now looking: the name of the viewpoint. */
+  const egoName = useMemo(() => (ego === ME ? '' : labelFor(family, ME, ego, pack).term), [family, ego, pack]);
 
   useEffect(() => {
     document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
@@ -47,7 +93,10 @@ export function App() {
 
   // Folded branches: the chart draws only who is left; the terms still come from the whole family.
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
-  const fold = useMemo(() => folding(family, [ME, SPOUSE]), [family]);
+  const fold = useMemo(() => {
+    const partner = family.couples.find((c) => c.includes(ego))?.find((id) => id !== ego);
+    return folding(family, partner ? [ego, partner] : [ego]);
+  }, [family, ego]);
   const [foldedUp, setFoldedUp] = useState<Set<string>>(() => new Set());
   const hidden = useMemo(() => fold.hidden(folded, foldedUp), [fold, folded, foldedUp]);
   const groups = useMemo(() => [{ title: '', family: fold.visible(folded, foldedUp) }], [fold, folded, foldedUp]);
@@ -79,6 +128,129 @@ export function App() {
   useEffect(() => {
     if (selected && hidden.has(selected)) setSelected('');
   }, [hidden]);
+  // For someone whose term depends on being older or younger than me (堂哥 or 堂弟), the two to choose from.
+  const ageChoice = useMemo(() => {
+    if (!canEdit || ego !== ME || !selected || selected === ME || !ownEdits.added.some((a) => a.id === selected)) return null;
+    const termIf = (age: 'e' | 'y') => {
+      const tried = applyEdits(ME_ONLY, { ...ownEdits, ages: { ...ownEdits.ages, [selected]: age } }, ME).family;
+      return labelFor(withSex(tried, sex), ME, selected, pack).term;
+    };
+    const older = termIf('e');
+    const younger = termIf('y');
+    if (older === younger) return null;
+    // A relative of my husband or wife is compared with them: I use the term they use.
+    const first = relate(family, ME, selected)?.[0];
+    const who = first && (first.rel === 'H' || first.rel === 'W') ? (mine.get(first.to)?.term ?? t.me) : t.me;
+    return { e: older, y: younger, now: mine.get(selected)?.term, who };
+  }, [canEdit, ego, selected, ownEdits, sex, pack, mine, family, t]);
+  const setAge = (id: string, age: 'e' | 'y') => {
+    setEdits((e) => ({ ...e, ages: { ...e.ages, [id]: age } }));
+    setUndo(null);
+  };
+
+  // Signing in keeps my family in the cloud; it is saved a moment after each change.
+  const [user, setUser] = useState<User | null>(null);
+  const [cloud, setCloud] = useState<{ id: string; shareId: string | null } | null>(null);
+  const [sync, setSync] = useState<Sync>('idle');
+  const [signingIn, setSigningIn] = useState(false);
+  const latest = useRef({ sex, edits: ownEdits });
+  latest.current = { sex, edits: ownEdits };
+  const adopt = async (u: User) => {
+    setUser(u);
+    const mine: Saved = { mode: 'mine', ...latest.current };
+    const { family: stored, problem } = await loadFamily();
+    if (problem) return setSync('error');
+    if (!stored) {
+      const made = await createFamily(mine);
+      setCloud(made);
+      return setSync(made ? 'saved' : 'error');
+    }
+    const differs = JSON.stringify(stored.saved.edits) !== JSON.stringify(mine.edits);
+    if (isEdited(stored.saved.edits) && differs && (!isEdited(mine.edits) || window.confirm(t.account.useCloud))) {
+      setEdits(stored.saved.edits);
+      setSex(stored.saved.sex);
+      setEgo(ME);
+      setSelected('');
+    }
+    setCloud(stored);
+    setMode('mine');
+  };
+  useEffect(() => {
+    if (!hasBackend) return;
+    if (SHARE_ID) {
+      loadShared(SHARE_ID).then((found) => (found ? setShared(found) : setSharedMissing(true)));
+      return;
+    }
+    currentUser().then((u) => u && adopt(u));
+  }, []);
+  useEffect(() => {
+    if (!user || !cloud) return;
+    setSync('saving');
+    const timer = setTimeout(async () => {
+      setSync((await saveFamily(cloud.id, { mode: 'mine', sex, edits: ownEdits })) ? 'saved' : 'error');
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [user, cloud, sex, ownEdits]);
+  const share = async () => {
+    if (!cloud?.shareId) return false;
+    const link = `${window.location.origin}${window.location.pathname}?f=${cloud.shareId}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      return true;
+    } catch {
+      window.prompt(t.account.share, link);
+      return false;
+    }
+  };
+
+  // Editing. Someone taken away can be put back until the next change.
+  const [undo, setUndo] = useState<{ edits: Edits; name: string } | null>(null);
+  const rename = (id: string, name: string) =>
+    setEdits((e) => {
+      const names = { ...e.names };
+      if (name.trim()) names[id] = name.slice(0, NAME_MAX);
+      else delete names[id];
+      return { ...e, names };
+    });
+  const addBeside = (of: string, rel: AddRel) => {
+    const id = nextId(edits);
+    setEdits({ ...edits, added: [...edits.added, { id, of, rel }] });
+    setUndo(null);
+    // The selection stays where it is, so father, mother and the rest can be added one after another.
+  };
+  const remove = (id: string) => {
+    setUndo({ edits, name: edits.names[id] || mine.get(id)?.term || '' });
+    setEdits(removePerson(edits, id));
+    setSelected('');
+  };
+  const resetAll = () => {
+    if (!window.confirm(t.edit.resetConfirm)) return;
+    setEdits(noEdits());
+    setUndo(null);
+    setEgo(ME);
+    setSelected(ME);
+  };
+  const switchMode = (next: Mode) => {
+    if (next === mode) return;
+    setMode(next);
+    setEgo(ME);
+    setFolded(new Set());
+    setFoldedUp(new Set());
+    setUndo(null);
+    setQuery('');
+    // An empty family of my own opens on me, where the first relatives are added.
+    setSelected(next === 'mine' && !isEdited(edits) ? ME : '');
+  };
+
+  /** Look at the family as this person: every term is worked out again from where they stand. */
+  const viewAs = (id: string) => {
+    setEgo(id);
+    // Which branches can fold depends on who is looking, so start from the whole chart.
+    setFolded(new Set());
+    setFoldedUp(new Set());
+    setSelected('');
+    setQuery('');
+  };
 
   // Space the floating panel takes from the map, so a selected box is centred in what is left.
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 720px)').matches);
@@ -98,7 +270,7 @@ export function App() {
 
   // Search: any word for someone, in any of the systems, whatever language the page is in.
   const [query, setQuery] = useState('');
-  const index = useMemo(() => searchIndex(family, ME, ALL_PACKS), [family]);
+  const index = useMemo(() => searchIndex(family, ego, ALL_PACKS), [family, ego]);
   const hits = useMemo(() => search(index, query, 30), [index, query]);
   const pick = (id: string) => {
     select(id);
@@ -125,7 +297,7 @@ export function App() {
     <div className={`app${open ? ' panel-open' : ''}`}>
       <FamilyMap
         groups={groups}
-        meId={ME}
+        meId={ego}
         meText={t.me}
         pack={pack}
         compare={compare}
@@ -144,6 +316,9 @@ export function App() {
         termLang={termLang}
         labels={t.map}
         sideNames={t.sides}
+        blockOf={blockOf}
+        names={names}
+        sideOf={sideOf}
         pad={pad}
       />
 
@@ -171,7 +346,77 @@ export function App() {
               i
             </button>
           </div>
-          <div className={`controls${settings ? ' open' : ''}`}>
+          {shared ? (
+            <p className="viewpoint shared">
+              <span>{t.account.sharedBanner}</span>
+              <a className="linkish" href={window.location.pathname}>
+                {t.account.sharedMine}
+              </a>
+            </p>
+          ) : (
+            <div className="seg mode" role="group">
+              {(['chart', 'mine'] as Mode[]).map((m) => (
+                <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)}>
+                  {t.modes[m]}
+                </button>
+              ))}
+            </div>
+          )}
+          {sharedMissing && <p className="viewpoint">{t.account.sharedMissing}</p>}
+          {canEdit && hasBackend && (
+            <AccountRow
+              lang={lang}
+              user={user}
+              sync={sync}
+              canShare={!!cloud?.shareId}
+              onSignIn={() => setSigningIn(true)}
+              onSignOut={async () => {
+                await signOut();
+                // What is safely in the cloud does not stay behind in this browser for the next person.
+                if (sync === 'saved') {
+                  setEdits(noEdits());
+                  setEgo(ME);
+                  setSelected(ME);
+                  setUndo(null);
+                }
+                setUser(null);
+                setCloud(null);
+                setSync('idle');
+              }}
+              onShare={share}
+            />
+          )}
+          {ego !== ME && (
+            <p className="viewpoint">
+              <span>
+                {t.viewing[0]}
+                <b lang={termLang(pack)}>{egoName}</b>
+                {t.viewing[1]}
+              </span>
+              <button className="linkish" onClick={() => viewAs(ME)}>
+                {t.viewBack}
+              </button>
+            </p>
+          )}
+          {undo && (
+            <p className="viewpoint">
+              <span>
+                {t.edit.removed[0]}
+                <b>{undo.name}</b>
+                {t.edit.removed[1]}
+              </span>
+              <button
+                className="linkish"
+                onClick={() => {
+                  setEdits(undo.edits);
+                  setUndo(null);
+                }}
+              >
+                {t.edit.undo}
+              </button>
+            </p>
+          )}
+          <div className={`controls${settings ? ' open' : ''}${ego !== ME || shared ? ' no-sex' : ''}`}>
             <div className="sex">
               {t.iAm}
               <div className="seg" role="group">
@@ -195,6 +440,11 @@ export function App() {
                   ))}
               </select>
             </label>
+            {canEdit && isEdited(edits) && (
+              <button className="linkish reset" onClick={resetAll}>
+                {t.edit.reset}
+              </button>
+            )}
           </div>
           <div className="search">
             <input
@@ -212,7 +462,7 @@ export function App() {
               aria-label={t.search.label}
               enterKeyHint="search"
             />
-            {!query && (
+            {!query && !mineMode && (
               <button className="try" onClick={() => setQuery('uncle')}>
                 {t.tryShort}
               </button>
@@ -231,7 +481,7 @@ export function App() {
             <ul>
               {hits.map((h) => {
                 const term = mine.get(h.id)!.term;
-                const path = spellOut(pack, relate(family, ME, h.id)!);
+                const path = spellOut(pack, relate(family, ego, h.id)!);
                 return (
                   <li key={h.id}>
                     <button className={selected === h.id ? 'on' : ''} onClick={() => pick(h.id)}>
@@ -251,17 +501,64 @@ export function App() {
             <button className="close" onClick={() => setSelected('')} aria-label={t.close} title={t.close}>
               ×
             </button>
-            {selected === ME ? (
-              <>
-                <h2>{t.me}</h2>
-                <p className="path">{t.thisIsMe}</p>
-              </>
+            <h2>{selected === ego ? t.me : spellOut(pack, steps!)}</h2>
+            {canEdit && (
+              <label className="nickname">
+                {selected === ego ? t.edit.nicknameMine : t.edit.nicknameTheirs}
+                <input
+                  value={edits.names[selected] ?? ''}
+                  maxLength={NAME_MAX}
+                  placeholder={selected === ego ? '' : t.edit.nicknameHint}
+                  onChange={(e) => rename(selected, e.target.value)}
+                />
+              </label>
+            )}
+            {ageChoice && (
+              <div className="age-choice">
+                <span>{t.edit.age(ageChoice.who)}</span>
+                <div className="seg" role="group">
+                  {(['e', 'y'] as const).map((age) => (
+                    <button
+                      key={age}
+                      className={ageChoice.now === ageChoice[age] ? 'on' : ''}
+                      aria-pressed={ageChoice.now === ageChoice[age]}
+                      onClick={() => setAge(selected, age)}
+                    >
+                      {t.edit.ages[age]}
+                      <b lang={termLang(pack)}>{ageChoice[age]}</b>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {canEdit && (
+            <section className="editor">
+              <p className="adds">
+                <span>{selected === ego ? t.edit.addMine : t.edit.addTheirs}</span>
+                {my.canAdd(selected).map((rel) => (
+                  <button key={rel} onClick={() => addBeside(selected, rel)}>
+                    {t.edit.rels[rel]}
+                  </button>
+                ))}
+              </p>
+              <p className="order-hint">{t.edit.orderHint}</p>
+            </section>
+            )}
+            {selected === ego ? (
+              !canEdit && <p className="path">{t.thisIsMe}</p>
             ) : (
               <>
-                <h2>{spellOut(pack, steps!)}</h2>
-                <Pair family={family} pack={pack} lang={lang} selected={selected} showName={!!compare} />
-                {compare && <Pair family={family} pack={compare} lang={lang} selected={selected} showName />}
+                <Pair family={family} ego={ego} pack={pack} lang={lang} selected={selected} showName={!!compare} />
+                {compare && <Pair family={family} ego={ego} pack={compare} lang={lang} selected={selected} showName />}
+                <button className="view-as" onClick={() => viewAs(selected)}>
+                  {t.viewAs}
+                </button>
               </>
+            )}
+            {canEdit && selected !== ego && selected !== ME && (
+              <button className="linkish remove" onClick={() => remove(selected)}>
+                {t.edit.remove}
+              </button>
             )}
             <p className="credit">
               {t.footerShort}{' '}
@@ -273,17 +570,25 @@ export function App() {
         )}
         {!open && !query.trim() && (
           <p className="intro">
-            {t.explain} {t.tryUncle[0]}
-            <button className="linkish" onClick={() => setQuery('uncle')}>
-              {t.tryUncle[1]}
-            </button>
-            {t.tryUncle[2]}
+            {shared ? (
+              t.account.sharedIntro
+            ) : mineMode ? (
+              t.edit.intro
+            ) : (
+              <>
+                {t.explain} {t.tryUncle[0]}
+                <button className="linkish" onClick={() => setQuery('uncle')}>
+                  {t.tryUncle[1]}
+                </button>
+                {t.tryUncle[2]}
+              </>
+            )}
           </p>
         )}
       </div>
 
       <ul className="legend">
-        {(['paternal', 'maternal', 'spouse', 'self'] as const).map((side) => (
+        {(['paternal', 'maternal', 'spouse', 'self', 'other'] as const).filter((side) => usedSides.has(side)).map((side) => (
           <li key={side}>
             <i className={side} />
             {t.sides[side]}
@@ -297,23 +602,33 @@ export function App() {
         </button>
       </p>
       {about && <About lang={lang} packs={ALL_PACKS} onClose={() => setAbout(false)} />}
+      {signingIn && (
+        <SignInDialog
+          lang={lang}
+          onClose={() => setSigningIn(false)}
+          onDone={(u) => {
+            setSigningIn(false);
+            adopt(u);
+          }}
+        />
+      )}
     </div>
   );
 }
 
 /** Both directions in one system: what I call them, what they call me. */
-function Pair(props: { family: Family; pack: Pack; lang: Lang; selected: string; showName: boolean }) {
-  const { family, pack, lang, selected, showName } = props;
+function Pair(props: { family: Family; ego: string; pack: Pack; lang: Lang; selected: string; showName: boolean }) {
+  const { family, ego, pack, lang, selected, showName } = props;
   const t = STRINGS[lang];
   return (
     <section className="pair">
       {showName && <h3>{t.packNames[pack.id]}</h3>}
-      <Direction title={t.iCall} pack={pack} lang={lang} result={labelFor(family, ME, selected, pack)} />
+      <Direction title={t.iCall} pack={pack} lang={lang} result={labelFor(family, ego, selected, pack)} />
       <p className="relation">
         {t.iAmTheir}
-        <b lang={termLang(pack)}>{spellOut(pack, relate(family, selected, ME)!)}</b>
+        <b lang={termLang(pack)}>{spellOut(pack, relate(family, selected, ego)!)}</b>
       </p>
-      <Direction title={t.theyCall} pack={pack} lang={lang} result={labelFor(family, selected, ME, pack)} />
+      <Direction title={t.theyCall} pack={pack} lang={lang} result={labelFor(family, selected, ego, pack)} />
     </section>
   );
 }
@@ -326,6 +641,11 @@ function Direction({ title, pack, lang, result }: { title: string; pack: Pack; l
       <p className={`big ${result.status}`} lang={termLang(pack)}>
         {result.term}
       </p>
+      {result.plain && (
+        <p className="hint" lang={lang === 'zh' ? undefined : 'en'}>
+          {t.ranked(result.plain)}
+        </p>
+      )}
       {result.status === 'none' && <p className="hint">{t.none}</p>}
       {result.status === 'ambiguous' && <p className="hint">{t.ambiguous}</p>}
       {result.status === 'follow' && <p className="hint">{t.follow}</p>}

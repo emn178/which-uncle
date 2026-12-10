@@ -7,3 +7,7 @@ dist/
 .vite/
 .amplify/
 amplify_outputs*
+.claude/settings.local.json
+
+.secrets/
+/amplify.local.json

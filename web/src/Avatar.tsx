@@ -1,7 +1,6 @@
 import type { Sex } from '../../kinship/src/engine.ts';
+import type { Side } from '../../kinship/src/sides.ts';
 
-/** Which branch of the family a position belongs to; picks the avatar's colours. */
-export type Side = 'self' | 'paternal' | 'maternal' | 'spouse';
 /** Rough age, from how many generations above or below me the position is. */
 export type Age = 'elder' | 'senior' | 'adult' | 'young' | 'child';
 
@@ -10,6 +9,7 @@ const SIDE: Record<Side, { bg: string; shirt: string }> = {
   paternal: { bg: '#cfe0ee', shirt: '#4f7ea8' },
   maternal: { bg: '#f3d3cf', shirt: '#b8574c' },
   spouse: { bg: '#d3e6d0', shirt: '#5c8f5a' },
+  other: { bg: '#e2ddd6', shirt: '#8c8377' },
 };
 const HAIR: Record<Age, string> = {
   elder: '#f1efeb',
@@ -86,13 +86,6 @@ export function Avatar({ sex, age, side }: { sex: Sex; age: Age; side: Side }) {
       )}
     </svg>
   );
-}
-
-export function sideOf(id: string): Side {
-  if (id.startsWith('sp_')) return 'spouse';
-  if (id === 'f' || /^(ff|fm|f_|tang|biao_g)/.test(id)) return 'paternal';
-  if (id === 'm' || /^(mf|mm|m_|biao_j|biao_y)/.test(id)) return 'maternal';
-  return 'self';
 }
 
 export function ageOf(generationsAboveMe: number): Age {

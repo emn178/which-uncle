@@ -74,9 +74,10 @@ function settle(row: Unit[], targets: (number | undefined)[], widthOf: (u: Unit)
 }
 
 /**
- * @param groupOf which side of the family a person is on; sides are spaced apart and their connectors tagged.
+ * @param groupOf which block of the chart a person sits in; blocks are spaced apart.
+ * @param tagOf the class a person's connector gets (its colour); the block by default.
  */
-export function layout(family: Family, cardW: number, cardH: number, groupOf: (id: string) => string = () => ''): Layout {
+export function layout(family: Family, cardW: number, cardH: number, groupOf: (id: string) => string = () => '', tagOf: (id: string) => string = groupOf): Layout {
   const byId = new Map(family.people.map((p) => [p.id, p]));
   const spouse = new Map<string, string>();
   for (const [a, b] of family.couples) {
@@ -247,7 +248,7 @@ export function layout(family: Family, cardW: number, cardH: number, groupOf: (i
       const fam = fams.get(key)!;
       fam.kids.push(toX);
       fam.kidIds.push(p.id);
-      fam.groups.push(groupOf(p.id));
+      fam.groups.push(tagOf(p.id));
       fam.lo = Math.min(fam.lo, toX);
       fam.hi = Math.max(fam.hi, toX);
       continue;
@@ -259,7 +260,7 @@ export function layout(family: Family, cardW: number, cardH: number, groupOf: (i
       barred.add(key);
       const xs = group.map((id) => pos.get(id)!.x + cardW / 2);
       const y = child.y - 10;
-      links.push({ d: `M${Math.min(...xs)},${y}H${Math.max(...xs)}` + xs.map((x) => `M${x},${y}V${child.y}`).join(''), group: groupOf(p.id) });
+      links.push({ d: `M${Math.min(...xs)},${y}H${Math.max(...xs)}` + xs.map((x) => `M${x},${y}V${child.y}`).join(''), group: tagOf(p.id) });
     }
   }
   // A child cut off from the rest of its family by other families (my spouse, with

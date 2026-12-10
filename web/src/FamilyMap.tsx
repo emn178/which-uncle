@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { Family, Label, Pack } from '../../kinship/src/engine.ts';
-import { Avatar, ageOf, sideOf } from './Avatar.tsx';
+import { Avatar, ageOf } from './Avatar.tsx';
 import { fitNodes } from './fit.ts';
 import { ROW_GAP, layout } from './layout.ts';
 import type { Layout } from './layout.ts';
+import type { Side } from '../../kinship/src/sides.ts';
 
 // The relationship chart as a map: drag to pan, wheel or pinch to zoom.
 
@@ -29,7 +30,7 @@ interface Region {
 }
 
 /** Tinted areas behind each side of the family: per row, one box around each run of neighbours on the same side. */
-function regionsOf(family: Family, tree: Layout): Region[] {
+function regionsOf(family: Family, tree: Layout, sideOf: (id: string) => string): Region[] {
   const rows = new Map<number, { id: string; x: number }[]>();
   for (const p of family.people) {
     const at = tree.pos.get(p.id)!;
@@ -58,9 +59,9 @@ function regionsOf(family: Family, tree: Layout): Region[] {
 }
 
 /** One name tag per side, on its topmost (then widest) area. */
-function sideLabels(family: Family, tree: Layout) {
+function sideLabels(family: Family, tree: Layout, sideOf: (id: string) => string) {
   const best = new Map<string, Region>();
-  for (const r of regionsOf(family, tree)) {
+  for (const r of regionsOf(family, tree, sideOf)) {
     const b = best.get(r.side);
     if (!b || r.y < b.y || (r.y === b.y && r.w > b.w)) best.set(r.side, r);
   }
@@ -99,16 +100,22 @@ export function FamilyMap(props: {
   foldsUp?: Map<string, { folded: boolean; count: number }>;
   onFold?: (id: string, up: boolean) => void;
   onFoldAll?: (fold: boolean) => void;
+  /** Nicknames by person id, shown under the term. */
+  names?: Record<string, string>;
+  /** The block of the chart each person sits in; it fixes the arrangement. */
+  blockOf: (id: string) => string;
+  /** The side of the family each person is on, as the person looking sees it; it picks the colours. */
+  sideOf: (id: string) => Side;
   /** Names of the sides of the family, shown on their tinted areas. */
   sideNames: Record<string, string>;
   /** Parts of the frame covered by floating panels; selections are centred in what is left. */
   pad?: { left?: number; top?: number; bottom?: number };
 }) {
-  const { groups, meId, pack, compare, mine, theirs, selected, labels } = props;
+  const { groups, meId, pack, compare, mine, theirs, selected, labels, sideOf, blockOf } = props;
   // What each node says, and a node size that holds the longest of it (see fit.ts).
   const texts = useMemo(() => {
     const script = (p: Pack) => (/^(zh|ja|ko)/.test(props.termLang(p)) ? 'cjk' : 'latin');
-    const out = new Map<string, { main: string; mainClass: string; mainLang: string; sub?: string; subClass?: string; subLang?: string }>();
+    const out = new Map<string, { main: string; mainClass: string; mainLang: string; sub?: string; subClass?: string; subLang?: string; nick?: string }>();
     for (const [id, l] of mine) {
       const isMe = id === meId;
       const main = isMe ? props.meText : l.term;
@@ -118,18 +125,19 @@ export function FamilyMap(props: {
         main,
         mainClass: `term main ${script(pack)} ${l.status}${long ? ' long' : ''}`,
         mainLang: props.termLang(pack),
+        nick: props.names?.[id],
         ...(other && compare
           ? { sub: other.term, subClass: `term sub ${script(compare)} ${other.status}`, subLang: props.termLang(compare) }
           : {}),
       });
     }
     return out;
-  }, [mine, theirs, pack, compare, meId, props.meText]);
+  }, [mine, theirs, pack, compare, meId, props.meText, props.names]);
   const { w: nodeW, h: nodeH } = useMemo(() => fitNodes([...texts.values()]), [texts]);
 
   // Lay each group out, then put them side by side with "me" on one line.
   const world = useMemo(() => {
-    const laid = groups.map((g) => ({ ...g, tree: layout(g.family, nodeW, nodeH, sideOf) }));
+    const laid = groups.map((g) => ({ ...g, tree: layout(g.family, nodeW, nodeH, blockOf, sideOf) }));
     const meY = Math.max(...laid.map((g) => g.tree.pos.get(meId)?.y ?? 0));
     let x = 0;
     const placed = laid.map((g) => {
@@ -144,7 +152,7 @@ export function FamilyMap(props: {
       height: Math.max(...placed.map((g) => g.dy + g.tree.height)),
       meY: meY + TOP,
     };
-  }, [groups, nodeW, nodeH, meId]);
+  }, [groups, nodeW, nodeH, meId, sideOf, blockOf]);
 
   /** Centre of a node in world coordinates (the first group that has it, spouse-side ids in their own group). */
   const centreOf = useCallback(
@@ -213,8 +221,10 @@ export function FamilyMap(props: {
     anchor.current = c ? { id, ...c } : null;
     props.onFold?.(id, up);
   };
+  // Where the selected person was before the chart changed: adding someone beside them must not move them.
+  const held = useRef<{ id: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
-    const a = anchor.current;
+    const a = anchor.current ?? (held.current?.id === selected ? held.current : null);
     anchor.current = null;
     const c = a && centreOf(a.id);
     if (a && c) {
@@ -225,6 +235,11 @@ export function FamilyMap(props: {
     centreOn(meId, first.current ? (size().w < 600 ? 0.7 : 0.9) : undefined, false);
     first.current = false;
   }, [world]);
+
+  useEffect(() => {
+    const c = selected ? centreOf(selected) : undefined;
+    held.current = c ? { id: selected, ...c } : null;
+  }, [selected, centreOf]);
 
   // A box picked from outside the map (the five uncles) is brought into view.
   useEffect(() => {
@@ -324,13 +339,13 @@ export function FamilyMap(props: {
         {world.groups.map((g, gi) => (
           <div key={gi} className="group" style={{ left: g.dx, top: g.dy, width: g.tree.width, height: g.tree.height }}>
             {g.title && <div className="group-title">{g.title}</div>}
-            {sideLabels(g.family, g.tree).map((l) => (
+            {sideLabels(g.family, g.tree, sideOf).map((l) => (
               <div key={l.side} className={`side-label ${l.side}`} style={{ left: l.x, top: l.y }}>
                 {props.sideNames[l.side]}
               </div>
             ))}
             <svg width={g.tree.width} height={g.tree.height} aria-hidden="true">
-              {regionsOf(g.family, g.tree).map((r, i) => (
+              {regionsOf(g.family, g.tree, sideOf).map((r, i) => (
                 <rect key={`r${i}`} className={`region ${r.side}`} x={r.x} y={r.y} width={r.w} height={r.h} rx="26" />
               ))}
               {g.tree.links.map((l, i) => (
@@ -362,6 +377,7 @@ export function FamilyMap(props: {
                       {text.sub}
                     </span>
                   )}
+                  {text.nick && <span className="nick">{text.nick}</span>}
                 </button>
               );
             })}

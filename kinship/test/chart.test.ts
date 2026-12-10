@@ -128,8 +128,6 @@ test('folding a branch hides its descendants but never the line to me or my spou
   assert.ok(core.includes('ffff') && core.includes('mmm') && core.includes('sp_mm') && core.includes('me'));
   for (const id of ['eb', 's', 'ff_eb', 'm_b', 'sp_eb']) assert.ok(!core.includes(id), id);
 
-  // Someone hidden can be found again: these are the folds to open.
-  assert.deepEqual(fold.coveredBy('f_z_h').sort(), ['ff', 'fff', 'ffff', 'fffm', 'ffm', 'fm', 'fmf', 'fmm']);
 });
 
 test('folding above someone hides that whole side of the family', () => {

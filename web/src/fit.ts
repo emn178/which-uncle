@@ -11,6 +11,8 @@ export interface NodeText {
   sub?: string;
   subClass?: string;
   subLang?: string;
+  /** A nickname under the term: one line, cut short if long, so it only adds height. */
+  nick?: string;
 }
 
 const WIDTHS = [82, 94, 106, 118, 130, 142, 154, 166];
@@ -19,7 +21,7 @@ const MAX_LINES = 2;
 
 export function fitNodes(texts: NodeText[]): { w: number; h: number } {
   // The same words measure the same: keep one node per distinct pair.
-  const unique = [...new Map(texts.map((t) => [`${t.mainClass}|${t.main}|${t.subClass}|${t.sub}`, t])).values()];
+  const unique = [...new Map(texts.map((t) => [`${t.mainClass}|${t.main}|${t.subClass}|${t.sub}|${t.nick ? 1 : 0}`, t])).values()];
   const host = document.createElement('div');
   host.className = 'node-measure';
   const nodes = unique.map((t) => {
@@ -40,6 +42,12 @@ export function fitNodes(texts: NodeText[]): { w: number; h: number } {
       span.textContent = text;
       node.append(span);
       spans.push(span);
+    }
+    if (t.nick) {
+      const nick = document.createElement('span');
+      nick.className = 'nick';
+      nick.textContent = t.nick;
+      node.append(nick);
     }
     host.append(node);
     return { node, spans };

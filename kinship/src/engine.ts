@@ -21,6 +21,11 @@ export interface Family {
   people: Person[];
   /** Married or partnered pairs. */
   couples: [string, string][];
+  /**
+   * True for a real family, where brothers and sisters are told apart by birth order
+   * (大伯, 二伯). A reference chart leaves it off and shows the plain terms.
+   */
+  ranked?: boolean;
 }
 
 /** F father, M mother, B brother, Z sister, S son, D daughter, H husband, W wife. */
@@ -37,6 +42,14 @@ export interface Step {
   age?: Age;
   /** Id of the person this step arrives at. */
   to: string;
+  /**
+   * For B/Z, when every birth value involved is known: where this person comes among
+   * the brothers (or sisters) of the family, eldest = 1. The previous person on the
+   * path is counted when of the same sex: father, third of four brothers, has a 四叔.
+   */
+  rank?: number;
+  /** For B/Z: how many brothers (or sisters) the previous person has, and how many on this side of them in age. */
+  alike?: { all: number; sameAge: number };
 }
 
 export interface Rule {
@@ -59,6 +72,11 @@ export interface Rule {
   /** Other accepted forms. */
   variants?: string[];
   note?: string;
+  /**
+   * Set when brothers or sisters who share this term are told apart by birth order:
+   * the word the order goes in front of, e.g. 伯 for 大伯, 二伯.
+   */
+  ranked?: string;
   /** Source keys, resolved by sources.ts. */
   sources?: string[];
   /**
@@ -75,6 +93,8 @@ export interface Pack {
   rules: Rule[];
   /** Words for spelling out a path no rule covers, keyed by Rel or age+Rel (eB). */
   words: Record<string, string>;
+  /** Words for first, second, third … in front of a ranked term. Without them nothing is ranked. */
+  ordinals?: string[];
   /** Joins the words, e.g. "'s " or "的". */
   joiner: string;
   selfTerm: string;
@@ -92,6 +112,8 @@ export interface Label {
   code: string;
   term: string;
   rules: Rule[];
+  /** The term without the birth order, when `term` carries one (大伯 for 伯父). */
+  plain?: string;
 }
 
 const SPOUSE_COST = 1.25; // prefer blood paths of the same length
@@ -167,6 +189,23 @@ function compare(ix: Index, a: string, b: string): Age | undefined {
   return x < y ? 'e' : 'y';
 }
 
+/** Where `to` comes among the brothers (or sisters) of `from`'s family. */
+function order(ix: Index, from: string, to: string, age: Age | undefined): Pick<Step, 'rank' | 'alike'> {
+  const sex = ix.byId.get(to)!.sex;
+  const alike = new Set<string>();
+  for (const p of ix.byId.get(from)!.parents ?? []) {
+    for (const sib of ix.children.get(p) ?? []) if (sib !== from && ix.byId.get(sib)!.sex === sex) alike.add(sib);
+  }
+  const counted = ix.byId.get(from)!.sex === sex ? [...alike, from] : [...alike];
+  const births = counted.map((id) => ix.byId.get(id)!.birth);
+  if (births.some((b) => b === undefined) || new Set(births).size !== births.length) return {};
+  const mine = ix.byId.get(to)!.birth!;
+  return {
+    rank: births.filter((b) => b! < mine).length + 1,
+    alike: { all: alike.size, sameAge: [...alike].filter((id) => compare(ix, id, from) === age).length },
+  };
+}
+
 /**
  * Shortest kin path from ego to target, or null when they are not connected.
  * An empty array means ego and target are the same person.
@@ -208,8 +247,11 @@ export function relate(family: Family, egoId: string, targetId: string): Step[] 
   }
   return reversed.reverse().map(({ rel, to, from }) => {
     let age: Age | undefined;
-    if (rel === 'B' || rel === 'Z') age = compare(ix, to, from);
-    else if (rel === 'S' || rel === 'D') age = compare(ix, to, egoId);
+    if (rel === 'B' || rel === 'Z') {
+      age = compare(ix, to, from);
+      return { rel, to, age, ...(family.ranked ? order(ix, from, to, age) : {}) };
+    }
+    if (rel === 'S' || rel === 'D') age = compare(ix, to, egoId);
     return { rel, to, age };
   });
 }
@@ -317,6 +359,24 @@ export function everyday(l: Label): string {
   return l.term;
 }
 
+/**
+ * 大伯, 二伯: the term with the birth order in front, when two or more people would
+ * otherwise get the same word. One 伯父 and one 叔叔 keep their plain terms.
+ */
+function rankedTerm(pack: Pack, rule: Rule, steps: Step[]): string | undefined {
+  if (!rule.ranked || !pack.ordinals) return undefined;
+  const tokens = parseKin(rule.kin);
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const s = steps[i];
+    if (s.rel !== 'B' && s.rel !== 'Z') continue;
+    if (!s.rank || !s.alike) return undefined;
+    const sharing = tokens[i].age ? s.alike.sameAge : s.alike.all;
+    const word = pack.ordinals[s.rank - 1];
+    return sharing >= 2 && word ? word + rule.ranked : undefined;
+  }
+  return undefined;
+}
+
 /** Looks a path up in a pack. */
 export function label(pack: Pack, steps: Step[] | null, egoSex: Sex): Label {
   if (steps === null) return { status: 'unrelated', code: '', term: '', rules: [] };
@@ -332,7 +392,10 @@ export function label(pack: Pack, steps: Step[] | null, egoSex: Sex): Label {
       bestScore = score;
     }
   }
-  if (best) return { status: 'exact', code, term: best.term, rules: [best] };
+  if (best) {
+    const term = rankedTerm(pack, best, steps);
+    return term ? { status: 'exact', code, term, rules: [best], plain: best.term } : { status: 'exact', code, term: best.term, rules: [best] };
+  }
 
   // A birth value is missing: collect every age-specific rule that could apply.
   const loose = pack.rules.filter((rule) => matchScore(rule, steps, egoSex, true) >= 0);

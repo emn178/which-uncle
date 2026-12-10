@@ -12,7 +12,63 @@ interface Strings {
   /** Before, the link, after: an example search that shows the five uncles. */
   tryUncle: [string, string, string];
   tryShort: string;
-  sides: { paternal: string; maternal: string; spouse: string; self: string };
+  sides: { paternal: string; maternal: string; spouse: string; self: string; other: string };
+  /** Looking at the family as someone else. */
+  viewAs: string;
+  viewing: [string, string];
+  viewBack: string;
+  modes: { chart: string; mine: string };
+  account: {
+    why: string;
+    signIn: string;
+    signOut: string;
+    share: string;
+    copied: string;
+    sync: { saving: string; saved: string; error: string };
+    signInTitle: string;
+    createTitle: string;
+    lead: string;
+    email: string;
+    password: string;
+    passwordHint: string;
+    signInSubmit: string;
+    createSubmit: string;
+    busy: string;
+    haveAccount: string;
+    noAccount: string;
+    codeLead: string;
+    sendCode: string;
+    codeSent: (email: string) => string;
+    code: string;
+    codeSubmit: string;
+    resend: string;
+    otherEmail: string;
+    usePassword: string;
+    useCode: string;
+    problems: Record<'wrongCode' | 'tooMany' | 'wrongPassword' | 'exists' | 'shortPassword' | 'badEmail' | 'offline' | 'other', string>;
+    useCloud: string;
+    sharedBanner: string;
+    sharedMine: string;
+    sharedMissing: string;
+    sharedIntro: string;
+  };
+  edit: {
+    intro: string;
+    orderHint: string;
+    age: (who: string) => string;
+    ages: { e: string; y: string };
+    nicknameMine: string;
+    nicknameTheirs: string;
+    nicknameHint: string;
+    addMine: string;
+    addTheirs: string;
+    rels: Record<'f' | 'm' | 'eb' | 'yb' | 'ez' | 'yz' | 's' | 'd' | 'sp', string>;
+    remove: string;
+    removed: [string, string];
+    undo: string;
+    reset: string;
+    resetConfirm: string;
+  };
   close: string;
   map: { zoomIn: string; zoomOut: string; fit: string; findMe: string; hint: string; foldAll: string; unfoldAll: string; fold: string; unfold: string; foldUp: string; unfoldUp: string };
   iAm: string;
@@ -29,6 +85,7 @@ interface Strings {
   byName: string;
   formal: string;
   also: string;
+  ranked: (plain: string) => string;
   confidence: Record<'high' | 'medium' | 'low', string>;
   unchecked: string;
   sourceCount: (n: number) => string;
@@ -60,7 +117,71 @@ export const STRINGS: Record<Lang, Strings> = {
     tryShort: '試試 uncle',
     tryUncle: ['英文一個 uncle，華語有五種叫法：', '搜尋 uncle', ' 看看。'],
     close: '關閉',
-    sides: { paternal: '爸爸那邊', maternal: '媽媽那邊', spouse: '另一半那邊', self: '我這一家' },
+    sides: { paternal: '爸爸那邊', maternal: '媽媽那邊', spouse: '另一半那邊', self: '我這一家', other: '其他姻親' },
+    viewAs: '換成這個人的角度看',
+    viewing: ['現在是「', '」的角度'],
+    viewBack: '換回來',
+    modes: { chart: '標準圖', mine: '我的家族' },
+    account: {
+      why: '登入後可以存到雲端、分享給家人',
+      signIn: '登入',
+      signOut: '登出',
+      share: '複製分享連結',
+      copied: '已複製連結',
+      sync: { saving: '儲存中…', saved: '已儲存', error: '沒存成功' },
+      signInTitle: '登入',
+      createTitle: '建立帳號',
+      lead: '用電子郵件和密碼登入，家族圖會存在雲端，換裝置也看得到。',
+      email: '電子郵件',
+      password: '密碼',
+      passwordHint: '至少 8 個字元。',
+      signInSubmit: '登入',
+      createSubmit: '建立帳號',
+      busy: '請稍候…',
+      haveAccount: '已經有帳號？',
+      noAccount: '還沒有帳號？',
+      codeLead: '輸入電子郵件，我們會寄一組驗證碼給你，不用設密碼。第一次使用會自動建立帳號。家族圖會存在雲端，換裝置也看得到。',
+      sendCode: '寄驗證碼給我',
+      codeSent: (email) => `驗證碼已經寄到 ${email}，請看信箱（也看一下垃圾信匣）。`,
+      code: '驗證碼',
+      codeSubmit: '登入',
+      resend: '重新寄送',
+      otherEmail: '換一個電子郵件',
+      usePassword: '改用密碼登入',
+      useCode: '改用驗證碼登入（不用密碼）',
+      problems: {
+        wrongCode: '驗證碼不對或已經過期，請再試一次或重新寄送。',
+        tooMany: '試太多次了，請等一分鐘再試。',
+        wrongPassword: '電子郵件或密碼不對。',
+        exists: '這個電子郵件已經有帳號了，請改用登入。',
+        shortPassword: '密碼太短，至少要 8 個字元。',
+        badEmail: '電子郵件格式不對。',
+        offline: '連不上伺服器，請稍後再試。',
+        other: '沒有成功，請再試一次。',
+      },
+      useCloud: '這個帳號在雲端已經有一份家族圖。\n\n按「確定」：改用雲端那一份（這台裝置上目前的會被取代）。\n按「取消」：保留這台裝置上的，並覆蓋雲端那一份。',
+      sharedBanner: '這是家人分享的家族圖，只能看不能改。',
+      sharedMine: '建立我自己的',
+      sharedMissing: '這個分享連結已經失效，或是網址不完整。',
+      sharedIntro: '點圖上的你自己，再按「換成這個人的角度看」，就能看到你該怎麼叫每個人。',
+    },
+    edit: {
+      age: (who) => `和${who}比`,
+      ages: { e: '比較大', y: '比較小' },
+      orderHint: '哥哥、姊姊會排在這個人的前一個，弟弟、妹妹排在後一個。有兩個以上時會依排行叫大伯、二伯。',
+      intro: '這是你自己的家族圖，從「我」開始。點任何一格，加上他的爸媽、兄弟姊妹、另一半或小孩，稱謂會自動算好。',
+      nicknameMine: '我的暱稱',
+      nicknameTheirs: '這個人的暱稱',
+      nicknameHint: '例如 大舅、阿明叔',
+      addMine: '加上我的家人：',
+      addTheirs: '加上這個人的家人：',
+      rels: { f: '爸爸', m: '媽媽', eb: '哥哥', yb: '弟弟', ez: '姊姊', yz: '妹妹', s: '兒子', d: '女兒', sp: '另一半' },
+      remove: '拿掉這個人',
+      removed: ['已拿掉「', '」'],
+      undo: '放回來',
+      reset: '清空重來',
+      resetConfirm: '加上的人和暱稱都會清掉，只留下「我」。確定嗎？',
+    },
     map: { zoomIn: '放大', zoomOut: '縮小', fit: '全覽', findMe: '回到我', hint: '拖曳可平移，滾輪或雙指可縮放', foldAll: '全部收合', unfoldAll: '全部展開', fold: '收合這一家的子孫', unfold: '展開這一家的子孫', foldUp: '收合這個人的長輩和那一邊的親戚', unfoldUp: '展開這個人的長輩和那一邊的親戚' },
     iAm: '我是',
     sexes: { M: '男', F: '女' },
@@ -76,6 +197,7 @@ export const STRINGS: Record<Lang, Strings> = {
     byName: '通常直接叫名字',
     formal: '書面',
     also: '也可以叫',
+    ranked: (plain) => `依排行稱呼，關係是「${plain}」。排行是同性別的兄弟或姊妹一起排，各家習慣可能不同。`,
     confidence: { high: '可信度高', medium: '可信度中', low: '可信度低' },
     unchecked: '尚未查證',
     sourceCount: (n) => `，${n} 個來源`,
@@ -144,7 +266,71 @@ export const STRINGS: Record<Lang, Strings> = {
     tryShort: 'Try “uncle”',
     tryUncle: ['One English word, five in Mandarin: ', 'search “uncle”', '.'],
     close: 'Close',
-    sides: { paternal: 'Father’s side', maternal: 'Mother’s side', spouse: 'Spouse’s side', self: 'My own family' },
+    sides: { paternal: 'Father’s side', maternal: 'Mother’s side', spouse: 'Spouse’s side', self: 'My own family', other: 'Other in-laws' },
+    viewAs: 'See the family as this person',
+    viewing: ['Seeing it as the ', ''],
+    viewBack: 'Switch back',
+    modes: { chart: 'Standard chart', mine: 'My family' },
+    account: {
+      why: 'Sign in to save it online and share it with family',
+      signIn: 'Sign in',
+      signOut: 'Sign out',
+      share: 'Copy share link',
+      copied: 'Link copied',
+      sync: { saving: 'Saving…', saved: 'Saved', error: 'Not saved' },
+      signInTitle: 'Sign in',
+      createTitle: 'Create an account',
+      lead: 'Sign in with an email address and a password. Your family chart is kept online, so you can open it on another device.',
+      email: 'Email',
+      password: 'Password',
+      passwordHint: 'At least 8 characters.',
+      signInSubmit: 'Sign in',
+      createSubmit: 'Create account',
+      busy: 'One moment…',
+      haveAccount: 'Already have an account?',
+      noAccount: 'No account yet?',
+      codeLead: 'Enter your email and we will send you a code: no password to set. The first time, this makes your account. Your family chart is kept online, so you can open it on another device.',
+      sendCode: 'Email me a code',
+      codeSent: (email) => `A code is on its way to ${email}. Check your inbox, and the spam folder.`,
+      code: 'Code',
+      codeSubmit: 'Sign in',
+      resend: 'Send again',
+      otherEmail: 'Use another email',
+      usePassword: 'Use a password instead',
+      useCode: 'Use an emailed code instead (no password)',
+      problems: {
+        wrongCode: 'That code is not right or has expired. Try again or send a new one.',
+        tooMany: 'Too many tries. Wait a minute and try again.',
+        wrongPassword: 'The email or password is not right.',
+        exists: 'That email already has an account. Sign in instead.',
+        shortPassword: 'The password is too short: at least 8 characters.',
+        badEmail: 'That does not look like an email address.',
+        offline: 'Cannot reach the server. Try again in a moment.',
+        other: 'That did not work. Please try again.',
+      },
+      useCloud: 'This account already has a family chart online.\n\nOK: use the online one (it replaces what is on this device).\nCancel: keep what is on this device and overwrite the online one.',
+      sharedBanner: 'A family chart shared with you. You can look, not change it.',
+      sharedMine: 'Make my own',
+      sharedMissing: 'This share link no longer works, or the address is incomplete.',
+      sharedIntro: 'Tap yourself on the chart, then “See the family as this person”, to see what you call everyone.',
+    },
+    edit: {
+      age: (who) => `Than ${who === 'me' ? 'me' : `my ${who}`}`,
+      ages: { e: 'Older', y: 'Younger' },
+      orderHint: 'An older brother or sister is placed just before this person, a younger one just after.',
+      intro: 'This is your own family chart, starting from me. Tap any box to add that person’s parents, brothers and sisters, spouse or children; the terms work themselves out.',
+      nicknameMine: 'My nickname',
+      nicknameTheirs: 'This person’s nickname',
+      nicknameHint: 'e.g. Uncle Bob',
+      addMine: 'Add my family:',
+      addTheirs: 'Add this person’s family:',
+      rels: { f: 'father', m: 'mother', eb: 'older brother', yb: 'younger brother', ez: 'older sister', yz: 'younger sister', s: 'son', d: 'daughter', sp: 'spouse' },
+      remove: 'Remove this person',
+      removed: ['Removed “', '”'],
+      undo: 'Put back',
+      reset: 'Start over',
+      resetConfirm: 'Everyone you added and all nicknames will be cleared, leaving just me. Start over?',
+    },
     map: { zoomIn: 'Zoom in', zoomOut: 'Zoom out', fit: 'Fit all', findMe: 'Back to me', hint: 'Drag to pan, scroll or pinch to zoom', foldAll: 'Fold all', unfoldAll: 'Unfold all', fold: 'Fold this branch', unfold: 'Unfold this branch', foldUp: 'Fold this person’s elders and their side of the family', unfoldUp: 'Unfold this person’s elders and their side of the family' },
     iAm: 'I am',
     sexes: { M: 'a man', F: 'a woman' },
@@ -160,6 +346,7 @@ export const STRINGS: Record<Lang, Strings> = {
     byName: 'Usually just the name',
     formal: 'Formal',
     also: 'Also',
+    ranked: (plain) => `Named by birth order; the relationship is ${plain}. Brothers are counted with brothers and sisters with sisters; families differ.`,
     confidence: { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' },
     unchecked: 'Not yet source-checked',
     sourceCount: (n) => `, ${n} source${n === 1 ? '' : 's'}`,
