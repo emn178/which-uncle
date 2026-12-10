@@ -45,6 +45,9 @@ const languagePages = (): Plugin => {
         mkdirSync(resolve(out, lang), { recursive: true });
         writeFileSync(resolve(out, lang, 'index.html'), pageFor(html, lang));
       }
+      // /zh/ was the address before there were two kinds of Chinese: it still opens, and the app moves it to /zh-tw/.
+      mkdirSync(resolve(out, 'zh'), { recursive: true });
+      writeFileSync(resolve(out, 'zh', 'index.html'), pageFor(html, 'zh-tw'));
     },
   };
 };
