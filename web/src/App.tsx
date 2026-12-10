@@ -3,7 +3,7 @@ import { labelAll, labelFor, relate, spellOut } from '../../kinship/src/engine.t
 import type { Family, Label, Pack, Rule, Sex } from '../../kinship/src/engine.ts';
 import { CHART_ME as ME, chartFamily, chartSideOf } from '../../kinship/src/chart-family.ts';
 import { sidesFor } from '../../kinship/src/sides.ts';
-import { ME_ONLY, NAME_MAX, applyEdits, isEdited, nextId, noEdits, removePerson } from '../../kinship/src/my-family.ts';
+import { ME_ONLY, NAME_MAX, applyEdits, isEdited, nextId, noEdits, reach, removePerson } from '../../kinship/src/my-family.ts';
 import type { AddRel, Edits, MyFamily } from '../../kinship/src/my-family.ts';
 import { KEY, cleanSaved, loadLocal, saveLocal } from './store.ts';
 import type { Mode, Saved } from './store.ts';
@@ -21,6 +21,15 @@ const stable = (value: unknown): string =>
       : v,
   );
 
+/** The address says which chart is showing: `/` the standard one, `/#mine` a family of one's own. */
+const modeInAddress = (): Mode => (window.location.hash === '#mine' ? 'mine' : 'chart');
+
+/** `?lang=en` or `?lang=zh` in the address decides the language; without it the browser's does. */
+const langInAddress = (): Lang | undefined => {
+  const asked = new URLSearchParams(window.location.search).get('lang');
+  return asked === 'en' || asked === 'zh' ? asked : undefined;
+};
+
 const SHARE_ID = new URLSearchParams(window.location.search).get('f') ?? '';
 
 /** The standard chart is for looking terms up: every position is there and none can be changed. */
@@ -30,6 +39,8 @@ import { zhTW } from '../../kinship/src/packs/zh-TW.ts';
 import { resolveSource } from '../../kinship/src/sources.ts';
 import { folding, foldsWithin } from '../../kinship/src/fold.ts';
 import { search, searchChain, searchIndex } from '../../kinship/src/search.ts';
+import { readChain, trail, work } from '../../kinship/src/chain.ts';
+import type { Reading } from '../../kinship/src/chain.ts';
 import { About } from './About.tsx';
 import { FamilyMap } from './FamilyMap.tsx';
 import { STRINGS } from './strings.ts';
@@ -52,12 +63,19 @@ function withSex(family: Family, sex: Sex): Family {
 }
 
 export function App() {
-  const [lang, setLang] = useState<Lang>(() => (navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en'));
+  const [lang, setLangState] = useState<Lang>(() => langInAddress() ?? (navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en'));
+  /** Choosing a language writes it into the address, so a reload or a copied link keeps it. */
+  const setLang = (next: Lang) => {
+    setLangState(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set('lang', next);
+    window.history.replaceState(null, '', url);
+  };
   const [compareId, setCompareId] = useState('');
   const [selected, setSelected] = useState('');
   const [saved] = useState(loadLocal);
   const [sex, setSex] = useState<Sex>(saved.sex);
-  const [mode, setMode] = useState<Mode>(saved.mode);
+  const [mode, setMode] = useState<Mode>(modeInAddress);
   // A family opened from a share link: shown as it is, and never mixed with my own.
   const [shared, setShared] = useState<Saved | null>(null);
   const [sharedMissing, setSharedMissing] = useState(false);
@@ -203,7 +221,7 @@ export function App() {
       setSelected('');
     }
     setCloud(stored);
-    setMode('mine');
+    // The view stays where it was: being signed in is no reason to leave the standard chart.
   };
   useEffect(() => {
     if (!hasBackend) return;
@@ -256,7 +274,8 @@ export function App() {
   }, [user, cloud, sex, ownEdits]);
   const share = async () => {
     if (!cloud?.shareId) return false;
-    const link = `${window.location.origin}${window.location.pathname}?f=${cloud.shareId}`;
+    // The family opens in the language I am reading it in, whatever their phone is set to.
+    const link = `${window.location.origin}${window.location.pathname}?f=${cloud.shareId}&lang=${lang}`;
     try {
       await navigator.clipboard.writeText(link);
       return true;
@@ -295,6 +314,8 @@ export function App() {
   };
   const switchMode = (next: Mode) => {
     if (next === mode) return;
+    // Each chart has its own address, so reloading stays put and Back goes back.
+    if (modeInAddress() !== next) window.history.pushState(null, '', next === 'mine' ? '#mine' : window.location.pathname + window.location.search);
     setMode(next);
     setEgo(ME);
     setFolded(new Set());
@@ -304,6 +325,22 @@ export function App() {
     // An empty family of my own opens on me, where the first relatives are added.
     setSelected(next === 'mine' && !isEdited(edits) ? ME : '');
   };
+
+  const followAddress = useRef(switchMode);
+  followAddress.current = switchMode;
+  useEffect(() => {
+    const onMove = () => {
+      followAddress.current(modeInAddress());
+      const asked = langInAddress();
+      if (asked) setLangState(asked);
+    };
+    window.addEventListener('popstate', onMove);
+    window.addEventListener('hashchange', onMove);
+    return () => {
+      window.removeEventListener('popstate', onMove);
+      window.removeEventListener('hashchange', onMove);
+    };
+  }, []);
 
   /** Look at the family as this person: every term is worked out again from where they stand. */
   const viewAs = (id: string) => {
@@ -341,6 +378,54 @@ export function App() {
     // Nothing by that name: try it as a chain, 老婆的爸爸 or wife's father.
     return direct.length ? direct : searchChain(family, ego, ALL_PACKS, asked, 30);
   }, [index, asked, family, ego]);
+  // The same words worked out as a relationship, whether or not the chart draws the person.
+  const readings = useMemo(() => {
+    const links = readChain(ALL_PACKS, asked, { 另一半: 'sp', spouse: 'sp' });
+    if (!links || (links.length < 2 && hits.length > 0)) return [];
+    return work(pack, links, family.people.find((p) => p.id === ego)?.sex ?? 'M');
+  }, [asked, hits, pack, family, ego]);
+  // The people the words so far pass through on the chart, lit up as the relationship is built.
+  const passed = useMemo(() => {
+    const links = asked.trim() ? readChain(ALL_PACKS, asked, { 另一半: 'sp', spouse: 'sp' }) : null;
+    return links ? trail(family, ego, links).map((ids) => ids.filter((id) => !hidden.has(id))).filter((ids) => ids.length) : [];
+  }, [asked, family, ego, hidden]);
+  /** Builds the relationship up a word at a time, for those who would rather press than type. */
+  const addWord = (word: string) =>
+    setQuery((q) => {
+      const said = q.trim().replace(/(的|'s)$/, '').trim();
+      return said ? said + pack.joiner + word : word;
+    });
+  const dropWord = () =>
+    setQuery((q) => {
+      const parts = q.trim().split(/的|'s /).filter((p) => p.trim());
+      return parts.slice(0, -1).join(pack.joiner);
+    });
+  // A word that leads nowhere new is switched off: my wife's husband is me again,
+  // and pressing it over and over would only go round in circles.
+  const deadEnds = useMemo(() => {
+    const said = query.trim() ? readChain(ALL_PACKS, query, { 另一半: 'sp', spouse: 'sp' }) : [];
+    const out = new Set<string>();
+    if (!said) return out;
+    const egoSex = family.people.find((p) => p.id === ego)?.sex ?? 'M';
+    // Where each chain ends up, as the links that get there most directly.
+    const ends = (links: typeof said) => work(pack, links, egoSex).map((r) => r.links.join('.') + (r.age ?? '')).sort().join('|');
+    const before = said.length ? ends(said.slice(0, -1)) : undefined;
+    for (const [rel] of t.calc.links) {
+      const found = work(pack, [...said, rel], egoSex);
+      // Back to me, or straight back to where the last word started from (爸爸的另一半的另一半).
+      if (found.every((r) => r.label.status === 'self') || ends([...said, rel]) === before) out.add(rel);
+    }
+    return out;
+  }, [query, pack, family, ego, t]);
+  const [searching, setSearching] = useState(false);
+  const addReading = (r: Reading) => {
+    const made = reach(ownEdits, r.links as AddRel[], r.age);
+    if (!made) return;
+    setEdits(made.edits);
+    setUndo(null);
+    setQuery('');
+    select(made.id);
+  };
   const pick = (id: string) => {
     select(id);
     if (narrow) setQuery('');
@@ -381,6 +466,7 @@ export function App() {
         mine={mine}
         theirs={theirs}
         selected={selected}
+        trail={passed}
         onSelect={select}
         folds={folds}
         foldsUp={foldsUp}
@@ -431,7 +517,7 @@ export function App() {
           {shared ? (
             <p className="viewpoint shared">
               <span>{t.account.sharedBanner}</span>
-              <a className="linkish" href={window.location.pathname}>
+              <a className="linkish" href={`${window.location.pathname}?lang=${lang}#mine`}>
                 {t.account.sharedMine}
               </a>
             </p>
@@ -534,6 +620,8 @@ export function App() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onFocus={() => setSearching(true)}
+              onBlur={() => setSearching(false)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && hits[0]) pick(hits[0].id);
                 if (e.key === 'Escape' && query) {
@@ -556,11 +644,54 @@ export function App() {
               </button>
             )}
           </div>
+          {
+            // Pressing keeps the typing place, so words can be pressed and typed in turn.
+            // On a phone the row only shows while searching, to leave the chart its room.
+            <div className={`links${searching || query ? ' open' : ''}${lang === 'en' ? ' wide' : ''}`} onMouseDown={(e) => e.preventDefault()}>
+              {t.calc.links.map(([rel, word]) => (
+                <button key={rel} disabled={deadEnds.has(rel)} onClick={() => addWord(word)}>
+                  {word}
+                </button>
+              ))}
+              <button className="back" onClick={dropWord} disabled={!query} aria-label={t.calc.undo} title={t.calc.undo}>
+                ⌫
+              </button>
+            </div>
+          }
         </header>
 
         {query.trim() && (
           <div className="results">
-            {hits.length === 0 && <p className="empty">{t.search.none}</p>}
+            {readings.map((r, i) => (
+              <div className="reading" key={i}>
+                <p className="said">
+                  <b lang={termLang(pack)}>{r.label.term}</b>
+                  {r.age && <em>{t.calc.age(r.age, r.label.status === 'follow')}</em>}
+                  {r.path && r.path !== r.label.term && <span>{r.path}</span>}
+                </p>
+                {r.label.status === 'none' && <p className="note">{t.none}</p>}
+                {r.label.status === 'follow' && <p className="note">{t.follow}</p>}
+                {r.label.status === 'ambiguous' && <p className="note">{t.ambiguous}</p>}
+                {r.label.status !== 'self' && (
+                  <p className="back">
+                    {t.theyCall}
+                    <b lang={termLang(pack)}>{r.back.term}</b>
+                  </p>
+                )}
+                {hits.length === 0 && r.label.status !== 'self' && (
+                  <p className="note">
+                    {t.calc.notDrawn}
+                    {canEdit && ego === ME && (
+                      <button className="linkish" onClick={() => addReading(r)}>
+                        {t.calc.add}
+                      </button>
+                    )}
+                  </p>
+                )}
+              </div>
+            ))}
+            {hits.length === 0 && readings.length === 0 && <p className="empty">{t.search.none}</p>}
+            {hits.length > 0 && readings.length > 0 && <p className="heading">{t.calc.onChart}</p>}
             <ul>
               {hits.map((h) => {
                 const term = mine.get(h.id)!.term;

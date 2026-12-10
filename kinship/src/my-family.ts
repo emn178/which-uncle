@@ -1,3 +1,4 @@
+import { relate } from './engine.ts';
 import type { Family, Person, Sex } from './engine.ts';
 
 // A family of one's own. It starts as just me; relatives are added one at a time
@@ -308,4 +309,39 @@ export function removePerson(edits: Edits, id: string): Edits {
   const added = edits.added.filter((a) => !going.has(a.id));
   // Someone on the starting chart is marked absent instead.
   return { ...edits, names, ages, added, removed: wasAdded ? edits.removed : [...new Set([...edits.removed, id])] };
+}
+
+/**
+ * Follows links out from me (father, his elder brother, his son), using the people
+ * already there and adding whoever is missing. `age` says whether the cousin on the way
+ * is older or younger than me. Null when a link cannot be added.
+ */
+export function reach(edits: Edits, links: AddRel[], age?: 'e' | 'y'): { edits: Edits; id: string; added: string[] } | null {
+  let now = edits;
+  let at = ME_ONLY.people[0].id;
+  const added: string[] = [];
+  let cousin: string | undefined;
+  for (const link of links) {
+    const whole = applyEdits(ME_ONLY, now, ME_ONLY.people[0].id);
+    const found = whole.family.people.find((p) => {
+      const steps = relate(whole.family, at, p.id);
+      if (steps?.length !== 1) return false;
+      const { rel, age: a } = steps[0];
+      if (link === 'sp') return rel === 'H' || rel === 'W';
+      if (link === 'f' || link === 'm' || link === 's' || link === 'd') return rel === link.toUpperCase();
+      return rel === (link[1] === 'b' ? 'B' : 'Z') && a === link[0];
+    });
+    if (found) {
+      at = found.id;
+    } else {
+      if (!whole.canAdd(at).includes(link) || now.added.length >= ADDED_MAX) return null;
+      const id = nextId(now);
+      now = { ...now, added: [...now.added, { id, of: at, rel: link }] };
+      added.push(id);
+      at = id;
+      if (link === 's' || link === 'd') cousin = id;
+    }
+  }
+  if (age && cousin) now = { ...now, ages: { ...now.ages, [cousin]: age } };
+  return { edits: now, id: at, added };
 }

@@ -1,3 +1,4 @@
+import type { Link } from '../../kinship/src/chain.ts';
 export type Lang = 'zh' | 'en';
 
 interface Strings {
@@ -93,6 +94,7 @@ interface Strings {
   sourceCount: (n: number) => string;
   footerShort: string;
   settings: string;
+  calc: { links: [Link, string][]; undo: string; notDrawn: string; add: string; onChart: string; age: (age: 'e' | 'y', spouse: boolean) => string };
   search: { placeholder: string; short: string; label: string; none: string; clear: string };
   about: {
     open: string;
@@ -207,7 +209,8 @@ export const STRINGS: Record<Lang, Strings> = {
     sourceCount: (n) => `，${n} 個來源`,
     footerShort: '稱謂由 AI 依公開來源整理，未經語言學者審閱。',
     settings: '設定',
-    search: { placeholder: '搜尋稱呼，例如 舅媽、阿公、uncle', short: '搜尋稱呼，例如 舅媽', label: '搜尋稱呼', none: '圖上找不到這個稱呼。', clear: '清除' },
+    calc: { links: [['f', '爸爸'], ['m', '媽媽'], ['sp', '另一半'], ['eb', '哥哥'], ['yb', '弟弟'], ['ez', '姊姊'], ['yz', '妹妹'], ['s', '兒子'], ['d', '女兒']], undo: '上一步', notDrawn: '圖上沒有畫這個人，稱呼是算出來的。', add: '加進我的家族', onChart: '圖上的這個人', age: (age, spouse) => `${spouse ? '比另一半' : '比我'}${age === 'e' ? '大' : '小'}` },
+    search: { placeholder: '搜尋稱呼，或 爸爸的哥哥的兒子', short: '搜尋，或 老婆的爸爸', label: '搜尋稱呼', none: '找不到這個稱呼。可以用下面的按鈕把關係一段一段接起來。', clear: '清除' },
     about: {
       open: '關於與資料來源',
       title: '關於「叫人 Which Uncle?」',
@@ -358,7 +361,8 @@ export const STRINGS: Record<Lang, Strings> = {
     sourceCount: (n) => `, ${n} source${n === 1 ? '' : 's'}`,
     footerShort: 'Terms compiled by AI from public sources; not reviewed by a linguist.',
     settings: 'Settings',
-    search: { placeholder: 'Search a term: uncle, 舅媽, grandmother', short: 'Search a term', label: 'Search a term', none: 'No one on the chart goes by that.', clear: 'Clear' },
+    calc: { links: [['f', 'father'], ['m', 'mother'], ['sp', 'spouse'], ['b', 'brother'], ['z', 'sister'], ['s', 'son'], ['d', 'daughter']], undo: 'Back one', notDrawn: 'Not drawn on the chart: the term is worked out. ', add: 'Add to my family', onChart: 'On the chart', age: (age, spouse) => `${age === 'e' ? 'older' : 'younger'} than ${spouse ? 'my spouse' : 'me'}` },
+    search: { placeholder: 'Search a term, or wife’s father', short: 'Search, or wife’s father', label: 'Search a term', none: 'Nothing by that name. Use the buttons to say the relationship a step at a time.', clear: 'Clear' },
     about: {
       open: 'About and sources',
       title: 'About Which Uncle? 叫人',

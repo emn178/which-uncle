@@ -93,6 +93,8 @@ export function FamilyMap(props: {
   mine: Map<string, Label>;
   theirs?: Map<string, Label>;
   selected: string;
+  /** People a relationship being spelled out passes through, in order; the last ones are where it has got to. */
+  trail?: string[][];
   onSelect: (id: string) => void;
   termLang: (pack: Pack) => string;
   labels: MapLabels;
@@ -255,6 +257,43 @@ export function FamilyMap(props: {
     if (sx < area.left + 50 || sx > area.right - 50 || sy < area.top + 50 || sy > area.bottom - 50) centreOn(selected);
   }, [selected]);
 
+  // A relationship being spelled out: the chart follows it to wherever it has got to.
+  const lit = useMemo(() => new Set((props.trail ?? []).flat()), [props.trail]);
+  // When part of it is out of sight, the view moves (and zooms out if it must) to hold all of it, from me to the far end.
+  const trailKey = [...lit].join(' ');
+  useEffect(() => {
+    const points = [meId, ...lit].map((id) => centreOf(id)).filter((c) => !!c);
+    if (points.length < 2) return;
+    // On a wide screen the zoom buttons stand down the right edge: keep clear of them too.
+    const whole = clear();
+    const right = whole.right - (pad.current?.left !== undefined ? 84 : 0);
+    const area = { ...whole, right, cx: whole.left + (right - whole.left) / 2 };
+    const mx = nodeW / 2 + 16;
+    const my = nodeH / 2 + 16;
+    const seen = points.every((c) => {
+      const sx = c.x * view.k + view.x;
+      const sy = c.y * view.k + view.y;
+      return sx > area.left + mx * view.k && sx < area.right - mx * view.k && sy > area.top + my * view.k && sy < area.bottom - my * view.k;
+    });
+    if (seen) return;
+    const x0 = Math.min(...points.map((c) => c.x)) - mx;
+    const x1 = Math.max(...points.map((c) => c.x)) + mx;
+    const y0 = Math.min(...points.map((c) => c.y)) - my;
+    const y1 = Math.max(...points.map((c) => c.y)) + my;
+    const k = clamp(Math.min(view.k, (area.right - area.left) / (x1 - x0), (area.bottom - area.top) / (y1 - y0)));
+    let x = area.cx - ((x0 + x1) / 2) * k;
+    let y = area.cy - ((y0 + y1) / 2) * k;
+    // Too long a way to show whole even zoomed right out: the far end is what must be seen.
+    const end = centreOf(props.trail?.[props.trail.length - 1]?.[0] ?? '');
+    if (end) {
+      x += Math.max(0, area.left + mx * k - (end.x * k + x)) - Math.max(0, end.x * k + x - (area.right - mx * k));
+      y += Math.max(0, area.top + my * k - (end.y * k + y)) - Math.max(0, end.y * k + y - (area.bottom - my * k));
+    }
+    setSmooth(true);
+    setView({ k, x, y });
+  }, [trailKey]);
+  const ends = useMemo(() => new Set(props.trail?.[props.trail.length - 1] ?? []), [props.trail]);
+
   // Wheel zoom needs a non-passive listener so the page does not scroll.
   useEffect(() => {
     const el = frame.current;
@@ -364,7 +403,7 @@ export function FamilyMap(props: {
               const isMe = p.id === meId;
               const text = texts.get(p.id)!;
               const above = Math.round((world.meY - (g.dy + at.y)) / (nodeH + ROW_GAP));
-              const cls = ['node', isMe ? 'ego' : '', p.id === selected ? 'selected' : ''].filter(Boolean).join(' ');
+              const cls = ['node', isMe ? 'ego' : '', p.id === selected ? 'selected' : '', lit.has(p.id) ? 'lit' : '', ends.has(p.id) ? 'reached' : ''].filter(Boolean).join(' ');
               return (
                 <button
                   key={p.id}
