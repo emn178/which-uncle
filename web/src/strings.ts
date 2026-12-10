@@ -65,6 +65,17 @@ export interface Strings {
     sharedMissing: string;
     sharedLoading: string;
     sharedIntro: string;
+    /** Copying a shared family into my own, seen from the person I am on it. */
+    copy: {
+      button: string;
+      title: string;
+      body: (kept: number) => string;
+      /** The tick box that brings along the people I have no word for. */
+      all: (dropped: number) => string;
+      replaces: string;
+      go: string;
+      cancel: string;
+    };
   };
   edit: {
     intro: string;
@@ -182,6 +193,15 @@ export const STRINGS: Record<Lang, Strings> = {
       sharedLoading: '正在打開家人分享的家族圖…',
       sharedMissing: '這個分享連結已經失效，或是網址不完整。',
       sharedIntro: '點圖上的你自己，再按「換成這個人的角度看」，就能看到你該怎麼叫每個人。',
+      copy: {
+        button: '複製成我的家族',
+        title: '複製成我的家族',
+        body: (kept) => `會以你現在選的這個人當作「我」，另外帶過去 ${kept} 個人，暱稱也一起帶著。複製之後是你自己的一份，可以改暱稱、加人或拿掉人；原本分享給你的那份不會被動到，之後也不會互相同步。`,
+        all: (dropped) => `也帶上另外 ${dropped} 位和我沒有稱呼關係的人（例如姊夫的爸媽）`,
+        replaces: '這台裝置上已經有一份「我的家族」，複製後會被取代。',
+        go: '複製',
+        cancel: '取消',
+      },
     },
     edit: {
       age: (who) => `和${who}比`,
@@ -230,8 +250,8 @@ export const STRINGS: Record<Lang, Strings> = {
         {
           h: '這是什麼',
           p: [
-            '見到親戚不知道怎麼叫？這張圖以「我」為中心，往上四代、往下四代，加上另一半的家人。每一格是一個親屬位置，寫的是我該怎麼稱呼那個位置的人。',
-            '英文的 uncle 一個字，台灣華語要分成伯父、叔叔、舅舅、姑丈、姨丈五種。切換語言或打開「對照」，就能看到兩套稱謂系統怎麼切分同一個家。',
+            '長輩說「叫舅舅」，你叫了，但舅舅到底是你的誰？這張圖把每個稱呼放回家族裡的位置：以「我」為中心，往上四代、往下四代，加上另一半的家人。每一格是一個親屬位置，寫著我怎麼稱呼站在那裡的人，點下去就看得到是哪一條關係。',
+            '英文的 uncle 一個字，台灣華語要分成伯父、叔叔、舅舅、姑丈、姨丈五種。切換語言或打開「對照」，同一張圖上就會並排兩種叫法，看得出兩套稱謂系統怎麼切分同一個家。另一半來自別的文化，或是正在學另一種語言的時候，特別用得上。',
           ],
         },
         {
@@ -335,6 +355,15 @@ export const STRINGS: Record<Lang, Strings> = {
       sharedLoading: 'Opening the family chart shared with you…',
       sharedMissing: 'This share link no longer works, or the address is incomplete.',
       sharedIntro: 'Tap yourself on the chart, then “See the family as this person”, to see what you call everyone.',
+      copy: {
+        button: 'Copy as my family',
+        title: 'Copy as my family',
+        body: (kept) => `The person you are looking as becomes “me”, and ${kept} ${kept === 1 ? 'other person comes' : 'others come'} along with their nicknames. The copy is yours: rename, add or remove people as you like. The family shared with you is not changed, and the two will not stay in step afterwards.`,
+        all: (dropped) => `Also bring the ${dropped} ${dropped === 1 ? 'person' : 'people'} I have no term for (a sister’s husband’s parents, say)`,
+        replaces: 'This device already has a family of your own. Copying replaces it.',
+        go: 'Copy',
+        cancel: 'Cancel',
+      },
     },
     edit: {
       age: (who) => `Than ${who === 'me' ? 'me' : `my ${who}`}`,
@@ -383,8 +412,8 @@ export const STRINGS: Record<Lang, Strings> = {
         {
           h: 'What this is',
           p: [
-            'A kinship chart centred on me: four generations up, four down, plus my spouse’s family. Each box is a position in a family and shows what I call the person in it.',
-            'English has one word, uncle, where Taiwanese Mandarin needs five: 伯父, 叔叔, 舅舅, 姑丈, 姨丈. Switch language or turn on “Compare with” to see how the two systems carve up the same family.',
+            'You are told “say hello to your uncle”, and you do. But which uncle is he: your mother’s brother, or the man your father’s sister married? This chart puts every term back where it belongs in the family. It is centred on me: four generations up, four down, plus my spouse’s family. Each box is a position in a family and shows what I call the person in it; tap it to see the relationship behind the word.',
+            'English has one word, uncle, where Taiwanese Mandarin needs five: 伯父, 叔叔, 舅舅, 姑丈, 姨丈. Switch language or turn on “Compare with” and each box shows both languages’ terms on the same chart, so you can see how the two systems carve up the same family. It helps most when your partner’s family speaks another language, or when you are learning one.',
           ],
         },
         {

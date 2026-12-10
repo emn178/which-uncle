@@ -288,3 +288,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .relation { margin: 6px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 16px; font-weight: 600; color: var(--muted); }
 .relation b { font-weight: 600; }
 .app.loading { display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); font-size: 15px; }
+
+/* ── copying a shared family ── */
+.about.copy { max-width: 420px; }
+.about.copy p { margin: 8px 0 12px; font-size: 14px; line-height: 1.6; }
+.about.copy .tick { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; font-size: 14px; line-height: 1.5; cursor: pointer; }
+.about.copy .tick input { margin-top: 4px; flex: none; }
+.about.copy .warn { padding: 8px 10px; border-radius: 8px; color: var(--accent); background: var(--accent-soft); }
+.about.copy .row { display: flex; gap: 16px; justify-content: flex-end; align-items: center; margin-top: 4px; }
+.about.copy .submit { padding: 8px 22px; font-size: 15px; font-weight: 700; color: #fff; background: var(--accent); border: 0; border-radius: 999px; }
+.viewpoint { flex-wrap: wrap; }
+.viewpoint .pill { flex: none; margin-left: auto; }

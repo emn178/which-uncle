@@ -3,7 +3,7 @@ import { labelAll, labelFor, relate, spellOut } from '../../kinship/src/engine.t
 import type { Family, Label, Pack, Rule, Sex } from '../../kinship/src/engine.ts';
 import { CHART_ME as ME, chartFamily, chartSideOf } from '../../kinship/src/chart-family.ts';
 import { sidesFor } from '../../kinship/src/sides.ts';
-import { ME_ONLY, NAME_MAX, applyEdits, isEdited, nextId, noEdits, reach, removePerson } from '../../kinship/src/my-family.ts';
+import { ME_ONLY, NAME_MAX, applyEdits, isEdited, nextId, noEdits, reach, removePerson, recentre } from '../../kinship/src/my-family.ts';
 import type { AddRel, Edits, MyFamily } from '../../kinship/src/my-family.ts';
 import { KEY, cleanSaved, loadLocal, saveLocal } from './store.ts';
 import type { Mode, Saved } from './store.ts';
@@ -153,6 +153,7 @@ export function App() {
   // A family opened from a share link: shown as it is, and never mixed with my own.
   const [shared, setShared] = useState<Saved | null>(null);
   const [sharedMissing, setSharedMissing] = useState(false);
+  const [ownLink, setOwnLink] = useState(false);
   const mineMode = !!shared || mode === 'mine';
   const canEdit = mineMode && !shared;
   const sex = (!mineMode && askedSex) || ownSex;
@@ -311,6 +312,11 @@ export function App() {
       loadShared(SHARE_ID)
         .then((found) => (found ? setShared(found) : setSharedMissing(true)))
         .catch(() => setSharedMissing(true));
+      // Whether the family shared is this account's own: there is nothing to copy then.
+      currentUser()
+        .then((u) => (u ? loadFamily() : null))
+        .then((found) => setOwnLink(found?.family?.shareId === SHARE_ID))
+        .catch(() => {});
       return;
     }
     currentUser()
@@ -445,6 +451,26 @@ export function App() {
     return () => mq.removeEventListener('change', on);
   }, []);
   const [about, setAbout] = useState(false);
+  // Copying a shared family into my own, around the person I am looking as.
+  const [copying, setCopying] = useState(false);
+  const [copyAll, setCopyAll] = useState(false);
+  // My own family opened through its share link is not offered: copying it around someone else
+  // would replace the family it was shared from. Signed out, the copy on this device tells.
+  const sharedIsMine = !!shared && (ownLink || (stable(shared.edits) === stable(saved.edits) && shared.sex === saved.sex));
+  const copies = useMemo(() => {
+    if (!shared || !copying) return null;
+    const named = (whole: Family, id: string) => ['exact', 'ambiguous', 'follow'].includes(labelFor(whole, ego, id, pack).status);
+    const some = recentre(shared.edits, shared.sex, ego, named);
+    const all = recentre(shared.edits, shared.sex, ego);
+    return some && all ? { some, all } : null;
+  }, [shared, copying, ego, pack]);
+  const copyShared = () => {
+    if (!copies) return;
+    const made = copyAll ? copies.all : copies.some;
+    // Saved first, then opened as my own family: the share link is left behind with its address.
+    saveLocal({ mode: 'mine', sex: made.sex, edits: made.edits });
+    window.location.assign(`/${lang}/#mine`);
+  };
   const [settings, setSettings] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !about && setSelected('');
@@ -657,6 +683,11 @@ export function App() {
               <button className="linkish" onClick={() => viewAs(ME)}>
                 {t.viewBack}
               </button>
+              {shared && !sharedIsMine && (
+                <button className="pill" onClick={() => { setCopyAll(false); setCopying(true); }}>
+                  {t.account.copy.button}
+                </button>
+              )}
             </p>
           )}
           {undo && (
@@ -907,6 +938,32 @@ export function App() {
           {t.about.open}
         </button>
       </p>
+      {copying && copies && (
+        <div className="modal" onClick={(e) => e.target === e.currentTarget && setCopying(false)}>
+          <article className="about copy" role="dialog" aria-modal="true" aria-label={t.account.copy.title}>
+            <button className="close" onClick={() => setCopying(false)} aria-label={t.close} title={t.close}>
+              ×
+            </button>
+            <h2>{t.account.copy.title}</h2>
+            <p>{t.account.copy.body(Object.keys((copyAll ? copies.all : copies.some).ids).length - 1)}</p>
+            {copies.some.dropped.length > 0 && (
+              <label className="tick">
+                <input type="checkbox" checked={copyAll} onChange={(e) => setCopyAll(e.target.checked)} />
+                <span>{t.account.copy.all(copies.some.dropped.length)}</span>
+              </label>
+            )}
+            {isEdited(saved.edits) && <p className="warn">{t.account.copy.replaces}</p>}
+            <div className="row">
+              <button className="linkish" onClick={() => setCopying(false)}>
+                {t.account.copy.cancel}
+              </button>
+              <button className="submit" onClick={copyShared} autoFocus>
+                {t.account.copy.go}
+              </button>
+            </div>
+          </article>
+        </div>
+      )}
       {about && <About lang={lang} packs={ALL_PACKS} onClose={() => setAbout(false)} />}
       {signingIn && (
         <SignInDialog

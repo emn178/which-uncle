@@ -25,6 +25,12 @@ export interface Edits {
    * since I use the term they use. Without an entry the age follows from how the person was added.
    */
   ages: Record<string, 'e' | 'y'>;
+  /**
+   * When each person was born, for a family copied from someone else's: the copy keeps
+   * who is older than whom exactly as the first chart had it, between any two people and
+   * not only against me. People added afterwards have no entry and are placed as usual.
+   */
+  births?: Record<string, number>;
 }
 
 export const NAME_MAX = 12;
@@ -59,6 +65,13 @@ export function cleanEdits(raw: unknown): Edits {
       if ((age === 'e' || age === 'y') && out.added.some((a) => a.id === id)) out.ages[id] = age;
     }
   }
+  if (r.births && typeof r.births === 'object') {
+    const births: Record<string, number> = {};
+    for (const [id, year] of Object.entries(r.births as Record<string, unknown>)) {
+      if (typeof year === 'number' && Number.isFinite(year) && Math.abs(year) < 1e5 && out.added.some((a) => a.id === id)) births[id] = year;
+    }
+    if (Object.keys(births).length) out.births = births;
+  }
   return out;
 }
 
@@ -81,6 +94,8 @@ export function applyEdits(base: Family, edits: Edits, centre?: string): MyFamil
   const couples: [string, string][] = base.couples.map(([a, b]) => [a, b]);
   const anchor = new Map<string, string>();
   const find = (id: string) => people.find((p) => p.id === id);
+  /** A copied family says when each person was born; anyone else is placed by where they were added. */
+  const born = (id: string, placed: number) => edits.births?.[id] ?? placed;
   const partnerOf = (id: string) => couples.find((c) => c.includes(id))?.find((x) => x !== id);
   const realParents = (x: Person) => (x.parents ?? []).map((q) => find(q)).filter((q): q is Person => !!q);
   const siblingsOf = (x: Person) => people.filter((p) => p.id !== x.id && (p.parents ?? []).some((q) => (x.parents ?? []).includes(q)));
@@ -126,11 +141,11 @@ export function applyEdits(base: Family, edits: Edits, centre?: string): MyFamil
       const at = other
         ? people.findIndex((p) => p.id === other.id) + (a.rel === 'f' ? 0 : 1)
         : Math.min(...kids.map((k) => people.findIndex((p) => p.id === k.id)));
-      people.splice(at, 0, { id: a.id, sex: SEX[a.rel]!, birth });
+      people.splice(at, 0, { id: a.id, sex: SEX[a.rel]!, birth: born(a.id, birth) });
       if (other) couples.push(a.rel === 'f' ? [a.id, other.id] : [other.id, a.id]);
     } else if (a.rel === 'sp') {
       if (partnerOf(x.id)) continue;
-      people.splice(after(x.id), 0, { id: a.id, sex: x.sex === 'M' ? 'F' : 'M', birth: (x.birth ?? 0) + 2 });
+      people.splice(after(x.id), 0, { id: a.id, sex: x.sex === 'M' ? 'F' : 'M', birth: born(a.id, (x.birth ?? 0) + 2) });
       couples.push([x.id, a.id]);
     } else if (a.rel === 's' || a.rel === 'd') {
       const kids = childrenOf(x.id);
@@ -151,7 +166,7 @@ export function applyEdits(base: Family, edits: Edits, centre?: string): MyFamil
           }
         }
       }
-      people.splice(at, 0, { id: a.id, sex: SEX[a.rel]!, birth, parents: [...parents] });
+      people.splice(at, 0, { id: a.id, sex: SEX[a.rel]!, birth: born(a.id, birth), parents: [...parents] });
     } else {
       // A brother or sister. Someone whose parents are not on the chart gets a stand-in parent to share.
       if (!x.parents?.length) x.parents = [`v_${x.id}`];
@@ -165,7 +180,7 @@ export function applyEdits(base: Family, edits: Edits, centre?: string): MyFamil
       const i = people.findIndex((p) => p.id === x.id);
       const partner = partnerOf(x.id);
       const left = !partner ? older : people[i + 1]?.id === partner ? true : people[i - 1]?.id === partner ? false : older;
-      people.splice(left ? i : i + 1, 0, { id: a.id, sex: SEX[a.rel]!, birth, parents: [...x.parents] });
+      people.splice(left ? i : i + 1, 0, { id: a.id, sex: SEX[a.rel]!, birth: born(a.id, birth), parents: [...x.parents] });
     }
   }
 
@@ -307,8 +322,9 @@ export function removePerson(edits: Edits, id: string): Edits {
   const names = Object.fromEntries(Object.entries(edits.names).filter(([k]) => !going.has(k)));
   const ages = Object.fromEntries(Object.entries(edits.ages ?? {}).filter(([k]) => !going.has(k)));
   const added = edits.added.filter((a) => !going.has(a.id));
+  const births = edits.births && Object.fromEntries(Object.entries(edits.births).filter(([k]) => !going.has(k)));
   // Someone on the starting chart is marked absent instead.
-  return { ...edits, names, ages, added, removed: wasAdded ? edits.removed : [...new Set([...edits.removed, id])] };
+  return { ...edits, names, ages, added, ...(births ? { births } : {}), removed: wasAdded ? edits.removed : [...new Set([...edits.removed, id])] };
 }
 
 /**
@@ -344,4 +360,106 @@ export function reach(edits: Edits, links: AddRel[], age?: 'e' | 'y'): { edits: 
   }
   if (age && cousin) now = { ...now, ages: { ...now.ages, [cousin]: age } };
   return { edits: now, id: at, added };
+}
+
+/** My own family as it stands, with my sex applied: a woman's husband is a man. */
+export function familyOf(edits: Edits, sex: Sex): Family {
+  const { family } = applyEdits(ME_ONLY, edits, ME_ONLY.people[0].id);
+  if (sex === 'M') return family;
+  const me = ME_ONLY.people[0].id;
+  const spouse = family.couples.find((c) => c.includes(me))?.find((id) => id !== me);
+  return { ...family, people: family.people.map((p) => (p.id === me ? { ...p, sex: 'F' } : p.id === spouse ? { ...p, sex: 'M' } : p)) };
+}
+
+export interface Recentred {
+  edits: Edits;
+  sex: Sex;
+  /** The new id of everyone carried over, by their id in the family copied from. */
+  ids: Record<string, string>;
+  /** People left behind, by their id in the family copied from. */
+  dropped: string[];
+}
+
+/**
+ * The same family written down again around someone else: a sister given my chart
+ * gets one where she is "me" and I am her sister. Every step is retold from her side,
+ * the nicknames come along, and who is older than whom stays as the chart had it.
+ * What the first chart said about ages against its own centre is carried as years of birth.
+ *
+ * @param keep says who is worth carrying over, seen from the new centre; people on
+ *   the way to someone kept are kept too. Without it everyone comes along.
+ */
+export function recentre(edits: Edits, sex: Sex, who: string, keep?: (family: Family, id: string) => boolean): Recentred | null {
+  const from = familyOf(edits, sex);
+  const byId = new Map(from.people.map((p) => [p.id, p]));
+  const centre = byId.get(who);
+  if (!centre) return null;
+  const birth = (id: string) => byId.get(id)?.birth ?? 0;
+  const partnerOf = (id: string) => from.couples.find((c) => c.includes(id))?.find((x) => x !== id);
+  const parentsOf = (id: string) => (byId.get(id)?.parents ?? []).filter((q) => byId.has(q));
+  const siblingsOf = (id: string) => {
+    const mine = byId.get(id)?.parents ?? [];
+    return from.people.filter((p) => p.id !== id && (p.parents ?? []).some((q) => mine.includes(q))).map((p) => p.id);
+  };
+  const childrenOf = (id: string) => from.people.filter((p) => (p.parents ?? []).includes(id)).map((p) => p.id);
+
+  // First walk: how each person is reached from the new centre, in the order they will be added.
+  interface Reached { id: string; of: string; rel: AddRel; gen: number }
+  const reached = new Map<string, Reached>();
+  const order: Reached[] = [];
+  const queue = [who];
+  const gen = new Map<string, number>([[who, 0]]);
+  const add = (id: string, of: string, rel: AddRel, g: number) => {
+    if (gen.has(id)) return;
+    gen.set(id, g);
+    const r = { id, of, rel, gen: g };
+    reached.set(id, r);
+    order.push(r);
+    queue.push(id);
+  };
+  while (queue.length) {
+    const x = queue.shift()!;
+    const g = gen.get(x)!;
+    const sibs = siblingsOf(x).filter((s) => !gen.has(s));
+    const word = (s: string, age: 'e' | 'y') => `${age}${byId.get(s)!.sex === 'M' ? 'b' : 'z'}` as AddRel;
+    // An older brother or sister is placed just above this person, so the oldest goes first;
+    // a younger one just below, so the youngest goes first.
+    const older = sibs.filter((s) => birth(s) < birth(x)).sort((a, b) => birth(a) - birth(b));
+    const younger = sibs.filter((s) => birth(s) >= birth(x)).sort((a, b) => birth(b) - birth(a));
+    for (const s of older) add(s, x, word(s, 'e'), g);
+    for (const s of younger) add(s, x, word(s, 'y'), g);
+    for (const q of parentsOf(x)) add(q, x, byId.get(q)!.sex === 'M' ? 'f' : 'm', g - 1);
+    const partner = partnerOf(x);
+    const kids = childrenOf(x).sort((a, b) => birth(a) - birth(b));
+    const child = (k: string) => add(k, x, byId.get(k)!.sex === 'M' ? 's' : 'd', g + 1);
+    // Children who are not the partner's go first, so they are not given to the partner.
+    if (partner) for (const k of kids) if (!(byId.get(k)!.parents ?? []).includes(partner)) child(k);
+    if (partner) add(partner, x, 'sp', g);
+    for (const k of kids) child(k);
+  }
+
+  // Who comes along: everyone wanted, and whoever stands between them and the centre.
+  const wanted = new Set<string>([who]);
+  for (const r of order) {
+    if (keep && !keep(from, r.id)) continue;
+    for (let at: Reached | undefined = r; at && !wanted.has(at.id); at = reached.get(at.of)) wanted.add(at.id);
+  }
+
+  const me = ME_ONLY.people[0].id;
+  const ids: Record<string, string> = { [who]: me };
+  const out = noEdits();
+  for (const r of order) {
+    if (!wanted.has(r.id) || out.added.length >= ADDED_MAX) continue;
+    ids[r.id] = `x${out.added.length + 1}`;
+    out.added.push({ id: ids[r.id], of: ids[r.of], rel: r.rel });
+  }
+  for (const [id, name] of Object.entries(edits.names)) if (ids[id]) out.names[ids[id]] = name;
+
+  // Everyone keeps the year the first chart gave them, counted from the new centre, so
+  // who is older than whom holds between any two people and not only against me.
+  const shift = (ME_ONLY.people[0].birth ?? 0) - birth(who);
+  const births: Record<string, number> = {};
+  for (const r of order) if (ids[r.id]) births[ids[r.id]] = birth(r.id) + shift;
+  if (out.added.length) out.births = births;
+  return { edits: out, sex: centre.sex, ids, dropped: order.filter((r) => !ids[r.id]).map((r) => r.id) };
 }
