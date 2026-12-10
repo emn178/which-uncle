@@ -1,7 +1,7 @@
 import type { Lang } from './strings.ts';
 
 /** Where the site lives; every address a search engine should keep points here. */
-export const SITE = 'https://which-uncle.amplify.app';
+export const SITE = 'https://which-uncle.emn178.com';
 
 /** The tab title and the line a search result shows, in each language. */
 export const SEO: Record<Lang, { title: string; description: string }> = {

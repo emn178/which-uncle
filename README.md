@@ -1,6 +1,8 @@
 # 叫人 Which Uncle?
 
-**Live: https://which-uncle.amplify.app/en/** · [繁體中文](https://which-uncle.amplify.app/zh-tw/) · [简体中文](https://which-uncle.amplify.app/zh-cn/) · [日本語](https://which-uncle.amplify.app/ja/) · [한국어](https://which-uncle.amplify.app/ko/)
+**Live: https://which-uncle.emn178.com/en/** · [繁體中文](https://which-uncle.emn178.com/zh-tw/) · [简体中文](https://which-uncle.emn178.com/zh-cn/) · [日本語](https://which-uncle.emn178.com/ja/) · [한국어](https://which-uncle.emn178.com/ko/)
+
+Hosted on AWS Amplify; the same site also answers at its Amplify address, https://which-uncle.amplify.app/en/.
 
 You are told "say hello to your 舅舅", and you do. But who is he to you? In languages that split relatives finely, people often know the word for someone long before they know the relationship behind it. English has one word, *uncle*; Taiwanese Mandarin needs five: 伯父, 叔叔, 舅舅, 姑丈, 姨丈, depending on whose brother he is, whether he is older or younger than your parent, and whether he married in.
 
