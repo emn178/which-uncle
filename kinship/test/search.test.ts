@@ -12,8 +12,9 @@ test('a term finds the person, in either language', () => {
   // My own uncle, and my spouse's, whom I call the same by convention.
   assert.deepEqual(ids('舅舅'), ['m_b', 'sp_m_b']);
   // Whole-word matches come before longer words that contain it (姨丈 before 姨丈公).
-  assert.equal(ids('姨丈')[0], 'm_z_h');
-  assert.equal(search(index, '姨丈')[1].rank, 1);
+  // My spouse's is drawn too, and I call him the same.
+  assert.deepEqual(ids('姨丈').slice(0, 2), ['m_z_h', 'sp_m_z_h']);
+  assert.equal(search(index, '姨丈')[2].rank, 1);
   // "uncle": exact matches come first and include all five of my own uncles.
   const exact = search(index, 'uncle', 50).filter((h) => h.rank === 0).map((h) => h.id);
   for (const id of CHART_UNCLES) assert.ok(exact.includes(id), id);

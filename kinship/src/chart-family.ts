@@ -61,12 +61,12 @@ pair('m_b', 'M', 1944, M, 'm_b_w');
 pair('m_z', 'F', 1946, M, 'm_z_h');
 
 // ── 0 我這一輩（我 1970 年生）──
-add('tang_e_s', 'M', 1962, ['f_eb', 'f_eb_w']);
-add('tang_e_d', 'F', 1964, ['f_eb', 'f_eb_w']);
-add('tang_y_s', 'M', 1975, ['f_yb', 'f_yb_w']);
-add('tang_y_d', 'F', 1977, ['f_yb', 'f_yb_w']);
-add('biao_g_s', 'M', 1963, ['f_z', 'f_z_h']);
-add('biao_g_d', 'F', 1976, ['f_z', 'f_z_h']);
+pair('tang_e_s', 'M', 1962, ['f_eb', 'f_eb_w'], 'tang_e_s_w');
+pair('tang_e_d', 'F', 1964, ['f_eb', 'f_eb_w'], 'tang_e_d_h');
+pair('tang_y_s', 'M', 1975, ['f_yb', 'f_yb_w'], 'tang_y_s_w');
+pair('tang_y_d', 'F', 1977, ['f_yb', 'f_yb_w'], 'tang_y_d_h');
+pair('biao_g_s', 'M', 1963, ['f_z', 'f_z_h'], 'biao_g_s_w');
+pair('biao_g_d', 'F', 1976, ['f_z', 'f_z_h'], 'biao_g_d_h');
 const ME = ['f', 'm'];
 pair('eb', 'M', 1965, ME, 'eb_w');
 pair('ez', 'F', 1967, ME, 'ez_h');
@@ -115,10 +115,10 @@ kids('ds', 2049);
 kids('dd', 2051);
 
 // ── 媽媽那邊的表兄弟姊妹：在舅舅、阿姨正下方；另一半的家人整組排在更右邊 ──
-add('biao_j_d', 'F', 1966, ['m_b', 'm_b_w']);
-add('biao_j_s', 'M', 1974, ['m_b', 'm_b_w']);
-add('biao_y_s', 'M', 1968, ['m_z', 'm_z_h']);
-add('biao_y_d', 'F', 1978, ['m_z', 'm_z_h']);
+pair('biao_j_d', 'F', 1966, ['m_b', 'm_b_w'], 'biao_j_d_h');
+pair('biao_j_s', 'M', 1974, ['m_b', 'm_b_w'], 'biao_j_s_w');
+pair('biao_y_s', 'M', 1968, ['m_z', 'm_z_h'], 'biao_y_s_w');
+pair('biao_y_d', 'F', 1978, ['m_z', 'm_z_h'], 'biao_y_d_h');
 // 表兄弟姊妹的子女（媽媽那邊）
 for (const [id, year] of [['biao_j_d', 1994], ['biao_j_s', 2002], ['biao_y_s', 1996], ['biao_y_d', 2006]] as const) kids(id, year);
 
@@ -127,14 +127,15 @@ pair('sp_ff', 'M', 1911, undefined, 'sp_fm');
 pair('sp_mf', 'M', 1912, undefined, 'sp_mm');
 const SPF = ['sp_ff', 'sp_fm'];
 const SPM = ['sp_mf', 'sp_mm'];
-add('sp_f_eb', 'M', 1936, SPF);
-add('sp_f_yb', 'M', 1946, SPF);
-add('sp_f_z', 'F', 1939, SPF);
+// Their husbands and wives are drawn too: I call them what my husband or wife does.
+pair('sp_f_eb', 'M', 1936, SPF, 'sp_f_eb_w');
+pair('sp_f_yb', 'M', 1946, SPF, 'sp_f_yb_w');
+pair('sp_f_z', 'F', 1939, SPF, 'sp_f_z_h');
 add('sp_f', 'M', 1941, SPF);
 add('sp_m', 'F', 1943, SPM);
 couples.push(['sp_f', 'sp_m']);
-add('sp_m_b', 'M', 1945, SPM);
-add('sp_m_z', 'F', 1947, SPM);
+pair('sp_m_b', 'M', 1945, SPM, 'sp_m_b_w');
+pair('sp_m_z', 'F', 1947, SPM, 'sp_m_z_h');
 const SP = ['sp_f', 'sp_m'];
 pair('sp_eb', 'M', 1966, SP, 'sp_eb_w');
 pair('sp_ez', 'F', 1968, SP, 'sp_ez_h');

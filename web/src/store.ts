@@ -14,7 +14,7 @@ export interface Saved {
   edits: Edits;
 }
 
-const KEY = 'which-uncle:family:v2';
+export const KEY = 'which-uncle:family:v2';
 
 export function cleanSaved(raw: unknown): Saved {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;

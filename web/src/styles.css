@@ -249,9 +249,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .credit { display: block; }
 
   /* the map buttons become one row along the bottom; pinch replaces + and − */
-  .map-tools { left: 8px; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom)); flex-direction: row; justify-content: center; }
+  .map-tools { left: 8px; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom)); flex-direction: row; justify-content: center; flex-wrap: wrap; }
   .map-tools .zoom { display: none; }
-  .map-tools button { height: 36px; padding: 0 12px; border-radius: 999px; }
+  .map-tools button { height: 36px; padding: 0 11px; border-radius: 999px; white-space: nowrap; }
   .panel-open .map-tools { display: none; }
 
   .modal { padding: 0; place-items: end stretch; }
@@ -262,3 +262,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* the reverse relationship, heading the "they call me" half like the title heads the first */
 .relation { margin: 6px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 16px; font-weight: 600; color: var(--muted); }
 .relation b { font-weight: 600; }
+.app.loading { display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); font-size: 15px; }

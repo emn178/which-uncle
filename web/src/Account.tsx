@@ -10,6 +10,7 @@ export type Sync = 'idle' | 'saving' | 'saved' | 'error';
 export function AccountRow(props: {
   lang: Lang;
   user: User | null;
+  checking: boolean;
   sync: Sync;
   canShare: boolean;
   onSignIn: () => void;
@@ -24,6 +25,13 @@ export function AccountRow(props: {
     return () => clearTimeout(timer);
   }, [copied]);
 
+  if (props.checking) {
+    return (
+      <p className="account">
+        <span>{t.checking}</span>
+      </p>
+    );
+  }
   if (!props.user) {
     return (
       <p className="account">

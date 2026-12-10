@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { labelAll, labelFor, relate, spellOut } from '../../kinship/src/engine.ts';
 import type { Family, Label, Pack, Rule, Sex } from '../../kinship/src/engine.ts';
 import { CHART_ME as ME, chartFamily, chartSideOf } from '../../kinship/src/chart-family.ts';
 import { sidesFor } from '../../kinship/src/sides.ts';
 import { ME_ONLY, NAME_MAX, applyEdits, isEdited, nextId, noEdits, removePerson } from '../../kinship/src/my-family.ts';
 import type { AddRel, Edits, MyFamily } from '../../kinship/src/my-family.ts';
-import { loadLocal, saveLocal } from './store.ts';
+import { KEY, cleanSaved, loadLocal, saveLocal } from './store.ts';
 import type { Mode, Saved } from './store.ts';
 import { AccountRow, SignInDialog } from './Account.tsx';
 import type { Sync } from './Account.tsx';
@@ -13,6 +13,14 @@ import { createFamily, currentUser, hasBackend, loadFamily, loadShared, saveFami
 import type { User } from './cloud.ts';
 
 /** The share id in the address, when the page was opened from someone's share link. */
+/** JSON with every object's keys in order, so the same content always gives the same text. */
+const stable = (value: unknown): string =>
+  JSON.stringify(value, (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+
 const SHARE_ID = new URLSearchParams(window.location.search).get('f') ?? '';
 
 /** The standard chart is for looking terms up: every position is there and none can be changed. */
@@ -20,8 +28,8 @@ const STANDARD: MyFamily = { family: chartFamily, rootOf: (id) => id, canAdd: ()
 import { enUS } from '../../kinship/src/packs/en-US.ts';
 import { zhTW } from '../../kinship/src/packs/zh-TW.ts';
 import { resolveSource } from '../../kinship/src/sources.ts';
-import { folding } from '../../kinship/src/fold.ts';
-import { search, searchIndex } from '../../kinship/src/search.ts';
+import { folding, foldsWithin } from '../../kinship/src/fold.ts';
+import { search, searchChain, searchIndex } from '../../kinship/src/search.ts';
 import { About } from './About.tsx';
 import { FamilyMap } from './FamilyMap.tsx';
 import { STRINGS } from './strings.ts';
@@ -55,10 +63,27 @@ export function App() {
   const [sharedMissing, setSharedMissing] = useState(false);
   const mineMode = !!shared || mode === 'mine';
   const canEdit = mineMode && !shared;
+  // A share link shows nothing until its family arrives, so the standard chart never flashes by.
+  const sharedLoading = !!SHARE_ID && hasBackend && !shared && !sharedMissing;
   // My own family: it starts as just me, and relatives are added beside whoever is already there.
   const [ownEdits, setEdits] = useState<Edits>(saved.edits);
   const edits = shared ? shared.edits : ownEdits;
   useEffect(() => saveLocal({ mode, sex, edits: ownEdits }), [mode, sex, ownEdits]);
+  // Another tab of this browser changed my family: follow it, so no tab ever writes an old copy back.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== KEY || !e.newValue) return;
+      try {
+        const other = cleanSaved(JSON.parse(e.newValue));
+        setEdits((mine) => (stable(mine) === stable(other.edits) ? mine : other.edits));
+        setSex(other.sex);
+      } catch {
+        // Not ours to read.
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
   const t = STRINGS[lang];
   const pack = PACKS[t.packId];
   const compare = compareId && compareId !== pack.id ? PACKS[compareId] : undefined;
@@ -153,19 +178,24 @@ export function App() {
   const [cloud, setCloud] = useState<{ id: string; shareId: string | null } | null>(null);
   const [sync, setSync] = useState<Sync>('idle');
   const [signingIn, setSigningIn] = useState(false);
+  // Until the browser's session has been looked up, the row offers neither signing in nor signing out.
+  const [checking, setChecking] = useState(hasBackend && !SHARE_ID);
   const latest = useRef({ sex, edits: ownEdits });
   latest.current = { sex, edits: ownEdits };
-  const adopt = async (u: User) => {
+  // `since` is what this device held when the page opened: when the cloud still matches it,
+  // anything changed while the session was being looked up simply carries on and is saved.
+  const adopt = async (u: User, since?: Edits) => {
     setUser(u);
-    const mine: Saved = { mode: 'mine', ...latest.current };
     const { family: stored, problem } = await loadFamily();
+    const mine: Saved = { mode: 'mine', ...latest.current };
     if (problem) return setSync('error');
     if (!stored) {
       const made = await createFamily(mine);
       setCloud(made);
       return setSync(made ? 'saved' : 'error');
     }
-    const differs = JSON.stringify(stored.saved.edits) !== JSON.stringify(mine.edits);
+    // The database hands the keys back in its own order, so the two are compared key by key.
+    const differs = stable(stored.saved.edits) !== stable(mine.edits) && !(since && stable(stored.saved.edits) === stable(since));
     if (isEdited(stored.saved.edits) && differs && (!isEdited(mine.edits) || window.confirm(t.account.useCloud))) {
       setEdits(stored.saved.edits);
       setSex(stored.saved.sex);
@@ -178,10 +208,43 @@ export function App() {
   useEffect(() => {
     if (!hasBackend) return;
     if (SHARE_ID) {
-      loadShared(SHARE_ID).then((found) => (found ? setShared(found) : setSharedMissing(true)));
+      loadShared(SHARE_ID)
+        .then((found) => (found ? setShared(found) : setSharedMissing(true)))
+        .catch(() => setSharedMissing(true));
       return;
     }
-    currentUser().then((u) => u && adopt(u));
+    currentUser()
+      .then((u) => u && adopt(u, saved.edits))
+      .catch(() => {})
+      .finally(() => setChecking(false));
+  }, []);
+  // Signing in or out in another tab shows here when this one is looked at again.
+  const signedIn = useRef(false);
+  signedIn.current = !!user;
+  useEffect(() => {
+    if (!hasBackend || SHARE_ID) return;
+    let busy = false;
+    const check = async () => {
+      if (busy || document.visibilityState !== 'visible') return;
+      busy = true;
+      try {
+        const u = await currentUser();
+        if (u && !signedIn.current) await adopt(u);
+        else if (!u && signedIn.current) {
+          setUser(null);
+          setCloud(null);
+          setSync('idle');
+        }
+      } finally {
+        busy = false;
+      }
+    };
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
   }, []);
   useEffect(() => {
     if (!user || !cloud) return;
@@ -271,7 +334,13 @@ export function App() {
   // Search: any word for someone, in any of the systems, whatever language the page is in.
   const [query, setQuery] = useState('');
   const index = useMemo(() => searchIndex(family, ego, ALL_PACKS), [family, ego]);
-  const hits = useMemo(() => search(index, query, 30), [index, query]);
+  // The box shows each key at once; the looking-up follows when the browser has a moment.
+  const asked = useDeferredValue(query);
+  const hits = useMemo(() => {
+    const direct = search(index, asked, 30);
+    // Nothing by that name: try it as a chain, 老婆的爸爸 or wife's father.
+    return direct.length ? direct : searchChain(family, ego, ALL_PACKS, asked, 30);
+  }, [index, asked, family, ego]);
   const pick = (id: string) => {
     select(id);
     if (narrow) setQuery('');
@@ -287,11 +356,19 @@ export function App() {
     const ro = new ResizeObserver(() => setSideH(el.offsetHeight + 8));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [sharedLoading]);
   const open = !!selected && !!steps;
   const pad = narrow
     ? { top: sideH + 16, bottom: open ? Math.round(window.innerHeight * 0.48) : 56 }
     : { left: open || query ? 404 : 0 };
+
+  if (sharedLoading) {
+    return (
+      <div className="app loading" role="status">
+        <p>{t.account.sharedLoading}</p>
+      </div>
+    );
+  }
 
   return (
     <div className={`app${open ? ' panel-open' : ''}`}>
@@ -312,6 +389,11 @@ export function App() {
           setFolded(new Set(all ? fold.all : []));
           // Folding everything leaves just the two of us; every level is folded, so each button opens one generation.
           setFoldedUp(new Set(all ? fold.countsUp.keys() : []));
+        }}
+        onFoldWithin={(within) => {
+          const near = foldsWithin(family, ego, fold, within);
+          setFolded(new Set(near.down));
+          setFoldedUp(new Set(near.up));
         }}
         termLang={termLang}
         labels={t.map}
@@ -367,6 +449,7 @@ export function App() {
             <AccountRow
               lang={lang}
               user={user}
+              checking={checking && !user}
               sync={sync}
               canShare={!!cloud?.shareId}
               onSignIn={() => setSigningIn(true)}

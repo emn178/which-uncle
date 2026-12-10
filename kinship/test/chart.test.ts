@@ -30,6 +30,8 @@ test('the chart spans four generations up and four down', () => {
     ffff: '高祖父', fffm: '高祖母', fff: '曾祖父', ffm: '曾祖母', mff: '外曾祖父', ff: '爺爺', mm: '外婆',
     ff_eb: '伯公', ff_yb_w: '嬸婆', ff_z: '姑婆', ff_z_h: '姑公', fm_b: '舅公', fm_b_w: '舅婆', fm_z: '姨婆', fm_z_h: '姨公',
     mf_yb: '叔公', mm_b: '舅公', mm_z: '姨婆',
+    tang_e_s_w: '堂嫂', tang_e_d_h: '堂姊夫', tang_y_s_w: '堂弟媳', tang_y_d_h: '堂妹夫',
+    biao_g_s_w: '表嫂', biao_j_d_h: '表姊夫', biao_j_s_w: '表弟媳', biao_y_d_h: '表妹夫',
     tang_e_s: '堂哥', tang_y_d: '堂妹', biao_g_s: '表哥', biao_j_d: '表姊', biao_y_d: '表妹',
     eb_w: '嫂嫂', yb_w: '弟媳', ez_h: '姊夫', yz_h: '妹夫',
     bs: '姪子', zd: '外甥女', s_w: '媳婦', d_h: '女婿', bss: '姪孫', bsd: '姪孫女',
@@ -111,7 +113,9 @@ test('folding a branch hides its descendants but never the line to me or my spou
   const noCousins = ids(['f_eb']);
   for (const id of ['tang_e_s', 'tang_e_d', 'tang_e_s_s']) assert.ok(!noCousins.includes(id), id);
   for (const id of ['f_eb', 'f_eb_w', 'tang_y_s']) assert.ok(noCousins.includes(id), id);
-  assert.equal(fold.counts.get('f_eb'), 6);
+  // Two children, their husband and wife, and four grandchildren.
+  assert.equal(fold.counts.get('f_eb'), 8);
+  for (const id of ['tang_e_s_w', 'tang_e_d_h']) assert.ok(!noCousins.includes(id), id);
 
   // 爺爺: uncles, aunts, their spouses and descendants go; 爸爸, my siblings and I stay.
   const noUncles = ids(['ff']);

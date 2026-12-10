@@ -80,6 +80,8 @@ export interface MapLabels {
   unfold: string;
   foldUp: string;
   unfoldUp: string;
+  within: string[];
+  withinHint: string;
 }
 
 export function FamilyMap(props: {
@@ -100,6 +102,8 @@ export function FamilyMap(props: {
   foldsUp?: Map<string, { folded: boolean; count: number }>;
   onFold?: (id: string, up: boolean) => void;
   onFoldAll?: (fold: boolean) => void;
+  /** Fold down to the relatives within this many steps of kinship. */
+  onFoldWithin?: (within: number) => void;
   /** Nicknames by person id, shown under the term. */
   names?: Record<string, string>;
   /** The block of the chart each person sits in; it fixes the arrangement. */
@@ -436,6 +440,12 @@ export function FamilyMap(props: {
         <button className="text" onClick={() => centreOn(meId, Math.max(view.k, 0.9))}>
           {labels.findMe}
         </button>
+        {props.onFoldWithin &&
+          [1, 2].map((n) => (
+            <button key={n} className="text" onClick={() => props.onFoldWithin!(n)} title={labels.withinHint}>
+              {labels.within[n - 1]}
+            </button>
+          ))}
         {props.onFoldAll && (
           <>
             <button className="text" onClick={() => props.onFoldAll!(true)}>

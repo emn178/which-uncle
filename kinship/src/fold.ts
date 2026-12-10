@@ -1,3 +1,4 @@
+import { relate } from './engine.ts';
 import type { Family } from './engine.ts';
 
 // Folding branches of the chart, in two directions.
@@ -108,5 +109,35 @@ export function folding(family: Family, keep: string[]) {
         couples: family.couples.filter(([a, b]) => !hidden.has(a) && !hidden.has(b)),
       };
     },
+  };
+}
+
+/**
+ * How many steps of kinship away everyone is, the way civil law counts 親等:
+ * a parent or child is one step, a brother or sister two (up to the parents and down again),
+ * and a husband or wife none, so in-laws count as their own relative does.
+ */
+export function degrees(family: Family, egoId: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const p of family.people) {
+    const steps = relate(family, egoId, p.id);
+    if (!steps) continue;
+    out.set(p.id, steps.reduce((n, s) => n + (s.rel === 'H' || s.rel === 'W' ? 0 : s.rel === 'B' || s.rel === 'Z' ? 2 : 1), 0));
+  }
+  return out;
+}
+
+/**
+ * The folds that leave the chart showing relatives within `within` steps:
+ * every fold that hides nobody that close. Someone further away stays when
+ * they stand between two close relatives.
+ */
+export function foldsWithin(family: Family, egoId: string, fold: ReturnType<typeof folding>, within: number) {
+  const degree = degrees(family, egoId);
+  const near = (id: string) => (degree.get(id) ?? Infinity) <= within;
+  const far = (hidden: Set<string>) => ![...hidden].some(near);
+  return {
+    down: [...fold.counts.keys()].filter((id) => far(fold.hidden(new Set([id])))),
+    up: [...fold.countsUp.keys()].filter((id) => far(fold.hidden(new Set(), new Set([id])))),
   };
 }

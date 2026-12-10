@@ -20,6 +20,7 @@ interface Strings {
   modes: { chart: string; mine: string };
   account: {
     why: string;
+    checking: string;
     signIn: string;
     signOut: string;
     share: string;
@@ -50,6 +51,7 @@ interface Strings {
     sharedBanner: string;
     sharedMine: string;
     sharedMissing: string;
+    sharedLoading: string;
     sharedIntro: string;
   };
   edit: {
@@ -70,7 +72,7 @@ interface Strings {
     resetConfirm: string;
   };
   close: string;
-  map: { zoomIn: string; zoomOut: string; fit: string; findMe: string; hint: string; foldAll: string; unfoldAll: string; fold: string; unfold: string; foldUp: string; unfoldUp: string };
+  map: { zoomIn: string; zoomOut: string; fit: string; findMe: string; hint: string; foldAll: string; unfoldAll: string; fold: string; unfold: string; foldUp: string; unfoldUp: string; within: string[]; withinHint: string };
   iAm: string;
   sexes: Record<'M' | 'F', string>;
   me: string;
@@ -124,6 +126,7 @@ export const STRINGS: Record<Lang, Strings> = {
     modes: { chart: '標準圖', mine: '我的家族' },
     account: {
       why: '登入後可以存到雲端、分享給家人',
+      checking: '正在確認登入狀態…',
       signIn: '登入',
       signOut: '登出',
       share: '複製分享連結',
@@ -162,6 +165,7 @@ export const STRINGS: Record<Lang, Strings> = {
       useCloud: '這個帳號在雲端已經有一份家族圖。\n\n按「確定」：改用雲端那一份（這台裝置上目前的會被取代）。\n按「取消」：保留這台裝置上的，並覆蓋雲端那一份。',
       sharedBanner: '這是家人分享的家族圖，只能看不能改。',
       sharedMine: '建立我自己的',
+      sharedLoading: '正在打開家人分享的家族圖…',
       sharedMissing: '這個分享連結已經失效，或是網址不完整。',
       sharedIntro: '點圖上的你自己，再按「換成這個人的角度看」，就能看到你該怎麼叫每個人。',
     },
@@ -182,7 +186,7 @@ export const STRINGS: Record<Lang, Strings> = {
       reset: '清空重來',
       resetConfirm: '加上的人和暱稱都會清掉，只留下「我」。確定嗎？',
     },
-    map: { zoomIn: '放大', zoomOut: '縮小', fit: '全覽', findMe: '回到我', hint: '拖曳可平移，滾輪或雙指可縮放', foldAll: '全部收合', unfoldAll: '全部展開', fold: '收合這一家的子孫', unfold: '展開這一家的子孫', foldUp: '收合這個人的長輩和那一邊的親戚', unfoldUp: '展開這個人的長輩和那一邊的親戚' },
+    map: { zoomIn: '放大', zoomOut: '縮小', fit: '全覽', findMe: '回到我', hint: '拖曳可平移，滾輪或雙指可縮放', foldAll: '全部收合', unfoldAll: '全部展開', fold: '收合這一家的子孫', unfold: '展開這一家的子孫', foldUp: '收合這個人的長輩和那一邊的親戚', unfoldUp: '展開這個人的長輩和那一邊的親戚', within: ['一等親', '二等親'], withinHint: '只留下這個親等以內的親戚，其他分支收合起來' },
     iAm: '我是',
     sexes: { M: '男', F: '女' },
     me: '我',
@@ -273,6 +277,7 @@ export const STRINGS: Record<Lang, Strings> = {
     modes: { chart: 'Standard chart', mine: 'My family' },
     account: {
       why: 'Sign in to save it online and share it with family',
+      checking: 'Checking whether you are signed in…',
       signIn: 'Sign in',
       signOut: 'Sign out',
       share: 'Copy share link',
@@ -311,6 +316,7 @@ export const STRINGS: Record<Lang, Strings> = {
       useCloud: 'This account already has a family chart online.\n\nOK: use the online one (it replaces what is on this device).\nCancel: keep what is on this device and overwrite the online one.',
       sharedBanner: 'A family chart shared with you. You can look, not change it.',
       sharedMine: 'Make my own',
+      sharedLoading: 'Opening the family chart shared with you…',
       sharedMissing: 'This share link no longer works, or the address is incomplete.',
       sharedIntro: 'Tap yourself on the chart, then “See the family as this person”, to see what you call everyone.',
     },
@@ -331,7 +337,7 @@ export const STRINGS: Record<Lang, Strings> = {
       reset: 'Start over',
       resetConfirm: 'Everyone you added and all nicknames will be cleared, leaving just me. Start over?',
     },
-    map: { zoomIn: 'Zoom in', zoomOut: 'Zoom out', fit: 'Fit all', findMe: 'Back to me', hint: 'Drag to pan, scroll or pinch to zoom', foldAll: 'Fold all', unfoldAll: 'Unfold all', fold: 'Fold this branch', unfold: 'Unfold this branch', foldUp: 'Fold this person’s elders and their side of the family', unfoldUp: 'Unfold this person’s elders and their side of the family' },
+    map: { zoomIn: 'Zoom in', zoomOut: 'Zoom out', fit: 'Fit all', findMe: 'Back to me', hint: 'Drag to pan, scroll or pinch to zoom', foldAll: 'Fold all', unfoldAll: 'Unfold all', fold: 'Fold this branch', unfold: 'Unfold this branch', foldUp: 'Fold this person’s elders and their side of the family', unfoldUp: 'Unfold this person’s elders and their side of the family', within: ['1st degree', '2nd degree'], withinHint: 'Keep relatives within this many steps (parent or child is one, brother or sister two) and fold the rest' },
     iAm: 'I am',
     sexes: { M: 'a man', F: 'a woman' },
     me: 'me',
