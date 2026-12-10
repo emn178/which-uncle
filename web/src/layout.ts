@@ -40,7 +40,7 @@ interface Unit {
  * Least-squares placement in a row: each unit as near its target as possible
  * while keeping order and spacing (pool-adjacent-violators on shifted targets).
  */
-function settle(row: Unit[], targets: (number | undefined)[], widthOf: (u: Unit) => number, gapBefore: (i: number) => number) {
+function settle(row: Unit[], targets: (number | undefined)[], widthOf: (u: Unit) => number, gapBefore: (i: number) => number, held?: Unit) {
   const offset: number[] = [];
   let acc = 0;
   row.forEach((u, i) => {
@@ -51,6 +51,8 @@ function settle(row: Unit[], targets: (number | undefined)[], widthOf: (u: Unit)
   // Units without a target hold their place weakly.
   const blocks = row.map((u, i) => {
     const t = targets[i];
+    // The one unit held in place barely moves, whatever the others want of it.
+    if (u === held) return { sum: (u.x - offset[i]) * 1000, weight: 1000, count: 1 };
     const weight = t === undefined ? 0.02 : 1;
     return { sum: ((t ?? u.x) - offset[i]) * weight, weight, count: 1 };
   });
@@ -148,6 +150,12 @@ export function layout(family: Family, cardW: number, cardH: number, groupOf: (i
     for (const id of u.ids) {
       const ps = up ? realParents(id) : [];
       if (ps.length) xs.push(mean(ps.map(centreOf)) - centreIn(u, id));
+      // Brothers and sisters whose parents are not drawn have nothing above to hold them
+      // together: each leans towards the others, so none drifts off with a family of its own.
+      if (up && !ps.length) {
+        const sibs = [...new Set((byId.get(id)!.parents ?? []).flatMap((p) => childrenOf.get(p) ?? []))].filter((s) => !u.ids.includes(s));
+        if (sibs.length) xs.push(mean(sibs.map(centreOf)) - centreIn(u, id));
+      }
     }
     if (down) {
       // A couple's children hang from the midpoint between them.
@@ -196,9 +204,13 @@ export function layout(family: Family, cardW: number, cardH: number, groupOf: (i
     if (down === undefined || up === undefined) return down ?? up;
     return (down + up * PARENT_PULL) / (1 + PARENT_PULL);
   };
+  // One unit stays where it is. Without it the whole chart is free to slide, and a family whose
+  // wishes cannot all be met (a son drawn beside his wife, far from his brothers) pushes it along
+  // for ever, leaving whoever cannot keep up further behind on every pass.
+  const held = unitOf.get(family.people[0]?.id);
   for (let n = 0; n < SWEEPS * 8; n++) {
-    for (let r = rows.length - 1; r >= 0; r--) settle(rows[r], rows[r].map(blend), widthOf, gapOf(rows[r]));
-    for (let r = 1; r < rows.length; r++) settle(rows[r], rows[r].map(blend), widthOf, gapOf(rows[r]));
+    for (let r = rows.length - 1; r >= 0; r--) settle(rows[r], rows[r].map(blend), widthOf, gapOf(rows[r]), held);
+    for (let r = 1; r < rows.length; r++) settle(rows[r], rows[r].map(blend), widthOf, gapOf(rows[r]), held);
   }
   // Last, centre every parent exactly over their children; everyone else stays put.
   for (let r = rows.length - 2; r >= 0; r--) {

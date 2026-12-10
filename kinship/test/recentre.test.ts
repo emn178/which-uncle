@@ -128,3 +128,23 @@ test('what comes out is a family the page accepts as stored', () => {
   assert.deepEqual(alone.edits, noEdits());
   assert.equal(alone.sex, 'F');
 });
+
+test('a wife who copies her husband\'s family numbers his older brothers', () => {
+  // Three older brothers and a wife: 大哥, 二哥, 三哥 to him; 大伯, 二伯, 三伯 to her.
+  const edits: Edits = { ...noEdits(), added: [
+    { id: 'x1', of: 'me', rel: 'eb' }, { id: 'x2', of: 'me', rel: 'eb' }, { id: 'x3', of: 'me', rel: 'eb' }, { id: 'x4', of: 'me', rel: 'sp' },
+    { id: 'x5', of: 'x4', rel: 'eb' }, { id: 'x6', of: 'x4', rel: 'eb' },
+  ] };
+  const his = familyOf(edits, 'M');
+  const sorted = (ids: string[]) => ids.sort((a, b) => his.people.find((p) => p.id === a)!.birth! - his.people.find((p) => p.id === b)!.birth!);
+  const brothers = sorted(['x1', 'x2', 'x3']);
+  assert.deepEqual(brothers.map((id) => labelFor(his, 'me', id, zhTW).term), ['大哥', '二哥', '三哥']);
+  assert.deepEqual(brothers.map((id) => labelFor(his, 'x4', id, zhTW).term), ['大伯', '二伯', '三伯']);
+  assert.deepEqual(sorted(['x5', 'x6']).map((id) => labelFor(his, 'me', id, zhTW).term), ['大舅子', '二舅子']);
+  const r = recentre(edits, 'M', 'x4')!;
+  const hers = familyOf(r.edits, r.sex);
+  assert.deepEqual(brothers.map((id) => labelFor(hers, 'me', r.ids[id], zhTW).term), ['大伯', '二伯', '三伯']);
+  // One older brother alone keeps the plain word.
+  const one: Edits = { ...noEdits(), added: [{ id: 'x1', of: 'me', rel: 'eb' }, { id: 'x2', of: 'me', rel: 'sp' }] };
+  assert.equal(labelFor(familyOf(one, 'M'), 'x2', 'x1', zhTW).term, '大伯');
+});
