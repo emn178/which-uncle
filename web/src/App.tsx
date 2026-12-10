@@ -24,10 +24,49 @@ const stable = (value: unknown): string =>
 /** The address says which chart is showing: `/` the standard one, `/#mine` a family of one's own. */
 const modeInAddress = (): Mode => (window.location.hash === '#mine' ? 'mine' : 'chart');
 
-/** `?lang=en` or `?lang=zh` in the address decides the language; without it the browser's does. */
-const langInAddress = (): Lang | undefined => {
-  const asked = new URLSearchParams(window.location.search).get('lang');
-  return LANGS.find((l) => l === asked);
+/** Addresses from before there were two kinds of Chinese said `zh`. */
+const langNamed = (asked: string | null | undefined): Lang | undefined =>
+  LANGS.find((l) => l === (asked === 'zh' ? 'zh-tw' : asked?.toLowerCase()));
+
+/**
+ * The first part of the path decides the language: `/ja/` is the chart in Japanese. Each has a
+ * page of its own, so a link and a search result arrive in the right one; `/` follows the browser.
+ */
+const langInAddress = (): Lang | undefined => langNamed(window.location.pathname.split('/')[1]);
+
+/** Puts the language into the path and keeps everything after it. */
+const setLangInAddress = (lang: Lang) => {
+  const url = new URL(window.location.href);
+  url.pathname = `/${lang}/`;
+  url.searchParams.delete('lang');
+  window.history.replaceState(null, '', url);
+};
+
+// Older links said `?lang=ja` or `/zh/`: they still open, at the address used now.
+{
+  const asked = langNamed(new URLSearchParams(window.location.search).get('lang')) ?? langInAddress();
+  if (asked && window.location.pathname !== `/${asked}/`) setLangInAddress(asked);
+}
+
+/** `?me=f` shows the standard chart as a woman sees it, `?me=m` as a man does. */
+const sexInAddress = (): Sex | undefined => {
+  const asked = new URLSearchParams(window.location.search).get('me')?.toLowerCase();
+  return asked === 'f' ? 'F' : asked === 'm' ? 'M' : undefined;
+};
+
+/** `?vs=ko` puts a second language beside the first. */
+const compareInAddress = (): string => {
+  const asked = new URLSearchParams(window.location.search).get('vs');
+  const vs = langNamed(asked);
+  return vs ? STRINGS[vs].packId : '';
+};
+
+/** Writes one setting into the address without adding a step to the history; empty takes it out. */
+const setInAddress = (key: string, value: string) => {
+  const url = new URL(window.location.href);
+  if (value) url.searchParams.set(key, value);
+  else url.searchParams.delete(key);
+  window.history.replaceState(null, '', url);
 };
 
 const SHARE_ID = new URLSearchParams(window.location.search).get('f') ?? '';
@@ -36,8 +75,10 @@ const SHARE_ID = new URLSearchParams(window.location.search).get('f') ?? '';
 const STANDARD: MyFamily = { family: chartFamily, rootOf: (id) => id, canAdd: () => [] };
 import { enUS } from '../../kinship/src/packs/en-US.ts';
 import { zhTW } from '../../kinship/src/packs/zh-TW.ts';
+import { describePage } from './seo.ts';
 import { jaJP } from '../../kinship/src/packs/ja-JP.ts';
 import { koKR } from '../../kinship/src/packs/ko-KR.ts';
+import { zhCN } from '../../kinship/src/packs/zh-CN.ts';
 import { resolveSource } from '../../kinship/src/sources.ts';
 import { folding, foldsWithin } from '../../kinship/src/fold.ts';
 import { search, searchChain, searchIndex } from '../../kinship/src/search.ts';
@@ -50,16 +91,17 @@ import type { Lang } from './strings.ts';
 import { chainParts } from '../../kinship/src/join.ts';
 import type { Link } from '../../kinship/src/chain.ts';
 
-const PACKS: Record<string, Pack> = { 'zh-TW': zhTW, 'en-US': enUS, 'ja-JP': jaJP, 'ko-KR': koKR };
+const PACKS: Record<string, Pack> = { 'zh-TW': zhTW, 'zh-CN': zhCN, 'en-US': enUS, 'ja-JP': jaJP, 'ko-KR': koKR };
 const ALL_PACKS = Object.values(PACKS);
 const termLang = (pack: Pack) => TAGS[LANGS.find((l) => STRINGS[l].packId === pack.id) ?? 'en'];
 /** The heading for how a term is read aloud, where its writing does not say. */
-const READ_AS: Record<Lang, string> = { zh: '讀音', en: 'Read as', ja: '読み', ko: '읽기' };
+const READ_AS: Record<Lang, string> = { 'zh-tw': '讀音', 'zh-cn': '读音', en: 'Read as', ja: '読み', ko: '읽기' };
 const sexOf = (family: Family, id: string) => family.people.find((p) => p.id === id)?.sex;
 /** The language the browser asks for, when the address does not say. */
 const browserLang = (): Lang => {
   const asked = navigator.language.toLowerCase();
-  return asked.startsWith('zh') ? 'zh' : asked.startsWith('ja') ? 'ja' : asked.startsWith('ko') ? 'ko' : 'en';
+  if (asked.startsWith('zh')) return /^zh-(cn|sg|my|hans)/.test(asked) ? 'zh-cn' : 'zh-tw';
+  return asked.startsWith('ja') ? 'ja' : asked.startsWith('ko') ? 'ko' : 'en';
 };
 /** Every word the link buttons write, in every language, so a chain built by pressing reads back in any of them. */
 const LINK_WORDS: Record<string, Link> = Object.fromEntries([
@@ -85,26 +127,40 @@ export function App() {
   /** Choosing a language writes it into the address, so a reload or a copied link keeps it. */
   const setLang = (next: Lang) => {
     setLangState(next);
-    const url = new URL(window.location.href);
-    url.searchParams.set('lang', next);
-    window.history.replaceState(null, '', url);
+    setLangInAddress(next);
+    // A language is never compared with itself.
+    if (STRINGS[next].packId === compareId) setCompare('');
   };
-  const [compareId, setCompareId] = useState('');
+  const [compareId, setCompareId] = useState(compareInAddress);
+  /** The language compared with goes into the address too, so the pair can be linked to. */
+  const setCompare = (id: string) => {
+    setCompareId(id);
+    setInAddress('vs', LANGS.find((l) => STRINGS[l].packId === id) ?? '');
+  };
   const [selected, setSelected] = useState('');
   const [saved] = useState(loadLocal);
-  const [sex, setSex] = useState<Sex>(saved.sex);
+  const [ownSex, setOwnSex] = useState<Sex>(saved.sex);
+  // A link may ask for the standard chart as a man or a woman sees it; that never changes my own family.
+  const [askedSex, setAskedSex] = useState<Sex | undefined>(sexInAddress);
   const [mode, setMode] = useState<Mode>(modeInAddress);
   // A family opened from a share link: shown as it is, and never mixed with my own.
   const [shared, setShared] = useState<Saved | null>(null);
   const [sharedMissing, setSharedMissing] = useState(false);
   const mineMode = !!shared || mode === 'mine';
   const canEdit = mineMode && !shared;
+  const sex = (!mineMode && askedSex) || ownSex;
+  const setSex = (next: Sex) => {
+    setOwnSex(next);
+    if (mineMode) return;
+    setAskedSex(next);
+    setInAddress('me', next === 'F' ? 'f' : '');
+  };
   // A share link shows nothing until its family arrives, so the standard chart never flashes by.
   const sharedLoading = !!SHARE_ID && hasBackend && !shared && !sharedMissing;
   // My own family: it starts as just me, and relatives are added beside whoever is already there.
   const [ownEdits, setEdits] = useState<Edits>(saved.edits);
   const edits = shared ? shared.edits : ownEdits;
-  useEffect(() => saveLocal({ mode, sex, edits: ownEdits }), [mode, sex, ownEdits]);
+  useEffect(() => saveLocal({ mode, sex: ownSex, edits: ownEdits }), [mode, ownSex, ownEdits]);
   // Another tab of this browser changed my family: follow it, so no tab ever writes an old copy back.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
@@ -112,7 +168,7 @@ export function App() {
       try {
         const other = cleanSaved(JSON.parse(e.newValue));
         setEdits((mine) => (stable(mine) === stable(other.edits) ? mine : other.edits));
-        setSex(other.sex);
+        setOwnSex(other.sex);
       } catch {
         // Not ours to read.
       }
@@ -150,6 +206,7 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.lang = TAGS[lang];
+    describePage(lang);
   }, [lang]);
 
   // Folded branches: the chart draws only who is left; the terms still come from the whole family.
@@ -216,8 +273,8 @@ export function App() {
   const [signingIn, setSigningIn] = useState(false);
   // Until the browser's session has been looked up, the row offers neither signing in nor signing out.
   const [checking, setChecking] = useState(hasBackend && !SHARE_ID);
-  const latest = useRef({ sex, edits: ownEdits });
-  latest.current = { sex, edits: ownEdits };
+  const latest = useRef({ sex: ownSex, edits: ownEdits });
+  latest.current = { sex: ownSex, edits: ownEdits };
   // `since` is what this device held when the page opened: when the cloud still matches it,
   // anything changed while the session was being looked up simply carries on and is saved.
   const adopt = async (u: User, since?: Edits) => {
@@ -234,7 +291,7 @@ export function App() {
     const differs = stable(stored.saved.edits) !== stable(mine.edits) && !(since && stable(stored.saved.edits) === stable(since));
     if (isEdited(stored.saved.edits) && differs && (!isEdited(mine.edits) || window.confirm(t.account.useCloud))) {
       setEdits(stored.saved.edits);
-      setSex(stored.saved.sex);
+      setOwnSex(stored.saved.sex);
       setEgo(ME);
       setSelected('');
     }
@@ -286,14 +343,14 @@ export function App() {
     if (!user || !cloud) return;
     setSync('saving');
     const timer = setTimeout(async () => {
-      setSync((await saveFamily(cloud.id, { mode: 'mine', sex, edits: ownEdits })) ? 'saved' : 'error');
+      setSync((await saveFamily(cloud.id, { mode: 'mine', sex: ownSex, edits: ownEdits })) ? 'saved' : 'error');
     }, 700);
     return () => clearTimeout(timer);
-  }, [user, cloud, sex, ownEdits]);
+  }, [user, cloud, ownSex, ownEdits]);
   const share = async () => {
     if (!cloud?.shareId) return false;
     // The family opens in the language I am reading it in, whatever their phone is set to.
-    const link = `${window.location.origin}${window.location.pathname}?f=${cloud.shareId}&lang=${lang}`;
+    const link = `${window.location.origin}/${lang}/?f=${cloud.shareId}${compare ? `&vs=${LANGS.find((l) => STRINGS[l].packId === compare.id)}` : ''}`;
     try {
       await navigator.clipboard.writeText(link);
       return true;
@@ -351,6 +408,8 @@ export function App() {
       followAddress.current(modeInAddress());
       const asked = langInAddress();
       if (asked) setLangState(asked);
+      setCompareId(compareInAddress());
+      setAskedSex(sexInAddress());
     };
     window.addEventListener('popstate', onMove);
     window.addEventListener('hashchange', onMove);
@@ -492,7 +551,7 @@ export function App() {
         theirs={theirs}
         selected={selected}
         trail={passed}
-        wideTools={lang !== 'zh'}
+        wideTools={!lang.startsWith('zh')}
         onSelect={select}
         folds={folds}
         foldsUp={foldsUp}
@@ -543,7 +602,7 @@ export function App() {
           {shared ? (
             <p className="viewpoint shared">
               <span>{t.account.sharedBanner}</span>
-              <a className="linkish" href={`${window.location.pathname}?lang=${lang}#mine`}>
+              <a className="linkish" href={`/${lang}/#mine`}>
                 {t.account.sharedMine}
               </a>
             </p>
@@ -624,7 +683,7 @@ export function App() {
             </div>
             <label className="compare">
               {t.compare}
-              <select value={compare?.id ?? ''} onChange={(e) => setCompareId(e.target.value)}>
+              <select value={compare?.id ?? ''} onChange={(e) => setCompare(e.target.value)}>
                 <option value="">{t.noCompare}</option>
                 {Object.keys(PACKS)
                   .filter((id) => id !== pack.id)
@@ -898,7 +957,7 @@ function Direction({ title, pack, lang, result }: { title: string; pack: Pack; l
 
 function RuleDetail({ rule, pack, lang }: { rule: Rule; pack: Pack; lang: Lang }) {
   const t = STRINGS[lang];
-  const sep = pack.id === 'zh-TW' || pack.id === 'ja-JP' ? '、' : ', ';
+  const sep = pack.id.startsWith('zh') || pack.id === 'ja-JP' ? '、' : ', ';
   const rows: [string, string, boolean][] = [];
   if (rule.reading) rows.push([READ_AS[lang], rule.reading, true]);
   const spoken = (rule.address ?? []).filter((a) => a !== rule.term);

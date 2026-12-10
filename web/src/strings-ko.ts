@@ -7,7 +7,7 @@ export const ko: Strings = {
   title: 'Which Uncle? 叫人',
   compare: '비교',
   noCompare: '비교 안 함',
-  packNames: { 'zh-TW': '대만 중국어', 'en-US': '미국 영어', 'ja-JP': '일본어', 'ko-KR': '한국어' },
+  packNames: { 'zh-CN': '중국 표준어(보통화)', 'zh-TW': '대만 중국어', 'en-US': '미국 영어', 'ja-JP': '일본어', 'ko-KR': '한국어' },
   explain: '진한 칸이 ‘나’예요. 칸을 누르면 내가 상대를 부르는 말과 상대가 나를 부르는 말을 볼 수 있어요.',
   tryWord: '삼촌',
   tryShort: '‘삼촌’ 검색',

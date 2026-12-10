@@ -9,7 +9,7 @@ export const ja: Strings = {
   title: 'Which Uncle? 叫人',
   compare: '比べる',
   noCompare: 'なし',
-  packNames: { 'zh-TW': '台湾華語', 'en-US': 'アメリカ英語', 'ja-JP': '日本語', 'ko-KR': '韓国語' },
+  packNames: { 'zh-CN': '中国大陸の普通話', 'zh-TW': '台湾華語', 'en-US': 'アメリカ英語', 'ja-JP': '日本語', 'ko-KR': '韓国語' },
   explain: '濃い色のマスが「私」です。マスを選ぶと、その人をどう呼ぶか、その人からどう呼ばれるかが分かります。',
   tryWord: 'おじ',
   tryShort: '「おじ」で検索',

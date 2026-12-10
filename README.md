@@ -1,10 +1,10 @@
 # 叫人 Which Uncle?
 
-**Live: https://which-uncle.amplify.app/?lang=en** · [中文](https://which-uncle.amplify.app/?lang=zh)
+**Live: https://which-uncle.amplify.app/en/** · [繁體中文](https://which-uncle.amplify.app/zh-tw/) · [简体中文](https://which-uncle.amplify.app/zh-cn/) · [日本語](https://which-uncle.amplify.app/ja/) · [한국어](https://which-uncle.amplify.app/ko/)
 
 English has one word, *uncle*. Taiwanese Mandarin needs five: 伯父, 叔叔, 舅舅, 姑丈, 姨丈, depending on whose brother he is, whether he is older or younger than your parent, and whether he married in. Get it wrong at a family dinner and everyone notices.
 
-Which Uncle? is a kinship chart centred on *me*. Every box is a position in the family and shows what I call the person standing there, in Taiwanese Mandarin and American English. You can read it off the chart, ask for it in words, or build your own family and share it.
+Which Uncle? is a kinship chart centred on *me*. Every box is a position in the family and shows what I call the person standing there, in Taiwanese Mandarin, Mainland Mandarin, American English, Japanese or Korean. You can read it off the chart, ask for it in words, or build your own family and share it.
 
 見到親戚不知道怎麼叫？這是一張以「我」為中心的親屬稱謂圖，每一格寫的是我該怎麼稱呼那個位置的人。可以直接看圖、用關係去問，也可以建立自己的家族圖分享給家人。
 
@@ -24,7 +24,7 @@ Which Uncle? is a kinship chart centred on *me*. Every box is a position in the 
 
 The terms were compiled by AI and checked entry by entry against public sources: Taiwan Ministry of Education dictionaries and their kinship tables, the American Heritage Dictionary, genealogical references, Wikipedia and Wiktionary. **No linguist has reviewed them, and there may be mistakes.**
 
-- 162 rules for Taiwanese Mandarin and 52 for American English. Every rule carries its sources and a confidence level, and both are shown in the page.
+- 162 rules for Taiwanese Mandarin, 160 for Mainland Mandarin, 52 for American English, 74 for Japanese and 149 for Korean. Every rule carries its sources and a confidence level, and both are shown in the page.
 - Where sources disagree the term is marked as contested and the other readings are listed.
 - Where no established term was found, the relationship is spelled out instead of given an invented word.
 
@@ -36,7 +36,7 @@ Not covered: Taiwanese Hokkien, Hakka and Indigenous languages (each has its own
 
 | Folder | What is in it |
 |---|---|
-| `kinship/` | The engine, in plain TypeScript with no dependencies: paths between relatives, rule matching, the two term packs, the standard chart, folding, search, and the chain calculator. 76 tests on `node:test`. |
+| `kinship/` | The engine, in plain TypeScript with no dependencies: paths between relatives, rule matching, the five term packs, the standard chart, folding, search, and the chain calculator. 135 tests on `node:test`. |
 | `web/` | The page: React and Vite. The map, the layout of the chart, the panels, sign-in and cloud save. |
 | `migrations/` | The database: one table and one function. |
 | `amplify.jsonc` | The whole AWS setup: how to build, and which sign-in methods are on. |

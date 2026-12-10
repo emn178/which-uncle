@@ -3,6 +3,7 @@
 
 import { JA_DICTIONARIES, JA_SOURCES } from './packs/ja-JP.sources.ts';
 import { KO_DICTIONARIES, KO_PREFIXES, KO_SOURCES } from './packs/ko-KR.sources.ts';
+import { ZH_CN_DICTIONARIES, ZH_CN_PREFIXES, ZH_CN_SOURCES } from './packs/zh-CN.sources.ts';
 
 export interface Source {
   title: string;
@@ -32,6 +33,7 @@ export const SOURCES: Record<string, Source> = {
   E9: { title: 'Wikipedia: Sibling-in-law', url: 'https://en.wikipedia.org/wiki/Sibling-in-law' },
   ...JA_SOURCES,
   ...KO_SOURCES,
+  ...ZH_CN_SOURCES,
 };
 
 /** Dictionaries cited entry by entry ("R:伯父"), for listing them as a whole. */
@@ -44,6 +46,7 @@ export const DICTIONARIES: Record<string, Source> = {
   E10: { title: 'Wiktionary', url: 'https://en.wiktionary.org/' },
   ...JA_DICTIONARIES,
   ...KO_DICTIONARIES,
+  ...ZH_CN_DICTIONARIES,
 };
 
 /** Everything a set of rules cites: whole sources, and dictionaries with how many entries. */
@@ -76,6 +79,7 @@ const PREFIXES: Partial<Record<string, (word: string) => Source>> = {
   // Wiktionary (English entries)
   E10: (w) => ({ title: `Wiktionary: ${w}`, url: `https://en.wiktionary.org/wiki/${encodeURIComponent(w)}` }),
   ...KO_PREFIXES,
+  ...ZH_CN_PREFIXES,
 };
 
 /** Resolves a key such as "T1" or "R:伯父"; undefined when the key is unknown. */

@@ -1,12 +1,14 @@
 import type { Link } from '../../kinship/src/chain.ts';
 import { ja } from './strings-ja.ts';
 import { ko } from './strings-ko.ts';
+import { zhCN } from './strings-zh-cn.ts';
 
-export type Lang = 'zh' | 'en' | 'ja' | 'ko';
+/** A language of the interface, written as it appears in the address: /zh-tw/, /zh-cn/. */
+export type Lang = 'zh-tw' | 'zh-cn' | 'en' | 'ja' | 'ko';
 /** In the order the language picker lists them. */
-export const LANGS: Lang[] = ['zh', 'en', 'ja', 'ko'];
+export const LANGS: Lang[] = ['zh-tw', 'zh-cn', 'en', 'ja', 'ko'];
 /** The language tag of each interface language, and of each kinship system's own words. */
-export const TAGS: Record<Lang, string> = { zh: 'zh-Hant', en: 'en', ja: 'ja', ko: 'ko' };
+export const TAGS: Record<Lang, string> = { 'zh-tw': 'zh-Hant-TW', 'zh-cn': 'zh-Hans-CN', en: 'en', ja: 'ja', ko: 'ko' };
 
 export interface Strings {
   /** Kinship system this interface language is bound to. */
@@ -119,13 +121,13 @@ export interface Strings {
 }
 
 export const STRINGS: Record<Lang, Strings> = {
-  zh: {
+  'zh-tw': {
     packId: 'zh-TW',
-    switchLabel: '中文',
+    switchLabel: '繁體中文',
     title: '叫人 Which Uncle?',
     compare: '對照',
     noCompare: '不對照',
-    packNames: { 'zh-TW': '台灣華語', 'en-US': '美式英語', 'ja-JP': '日語', 'ko-KR': '韓語' },
+    packNames: { 'zh-TW': '台灣華語', 'zh-CN': '大陸普通話', 'en-US': '美式英語', 'ja-JP': '日語', 'ko-KR': '韓語' },
     explain: '深色那格是「我」。點任何一格，看我怎麼叫對方、對方怎麼叫我。',
     tryWord: 'uncle',
     tryShort: '試試 uncle',
@@ -253,7 +255,7 @@ export const STRINGS: Record<Lang, Strings> = {
           h: '收錄範圍與限制',
           list: [
             '三等親以內完整收錄；四等親只收常見的一部分。',
-            '目前收錄台灣華語、美式英語、日語和韓語。台語、客語、原住民族語的稱謂各有系統，尚未收錄；華語口語中常見、源自台語的叫法（阿公、阿嬤、阿祖、丈公）列在「當面叫」或「也可以叫」。',
+            '目前收錄台灣華語、大陸普通話、美式英語、日語和韓語。台語、客語、原住民族語的稱謂各有系統，尚未收錄；華語口語中常見、源自台語的叫法（阿公、阿嬤、阿祖、丈公）列在「當面叫」或「也可以叫」。',
             '辭典標為北方或中國大陸用法的詞（姥姥、大爺、嬸子等）沒有收。',
             '實際叫法因家庭和地區而異，常常還會加上排行（大伯、二舅、小阿姨）。圖上是通行的說法，不是唯一正確的說法。',
             '繼親、收養、同父異母等關係尚未收錄。',
@@ -278,7 +280,7 @@ export const STRINGS: Record<Lang, Strings> = {
     title: 'Which Uncle? 叫人',
     compare: 'Compare with',
     noCompare: 'Nothing',
-    packNames: { 'zh-TW': 'Taiwanese Mandarin', 'en-US': 'American English', 'ja-JP': 'Japanese', 'ko-KR': 'Korean' },
+    packNames: { 'zh-TW': 'Taiwanese Mandarin', 'zh-CN': 'Mainland Mandarin', 'en-US': 'American English', 'ja-JP': 'Japanese', 'ko-KR': 'Korean' },
     explain: 'The dark box is me. Tap any box to see what I call them and what they call me.',
     tryWord: 'uncle',
     tryShort: 'Try “uncle”',
@@ -406,7 +408,7 @@ export const STRINGS: Record<Lang, Strings> = {
           h: 'Coverage and limits',
           list: [
             'Relatives up to the third degree are complete; the fourth degree is partly covered.',
-            'Taiwanese Mandarin, American English, Japanese and Korean so far. Taiwanese Hokkien, Hakka and Indigenous languages have systems of their own and are not included yet.',
+            'Taiwanese Mandarin, Mainland Mandarin, American English, Japanese and Korean so far. Taiwanese Hokkien, Hakka and Indigenous languages have systems of their own and are not included yet.',
             'Mandarin forms that dictionaries label as northern or mainland usage are left out.',
             'Real families vary, and Mandarin speakers often add birth order (大伯, 二舅). The chart shows common usage, not the only correct one.',
             'Step-, adoptive and half relations are not covered yet.',
@@ -425,6 +427,7 @@ export const STRINGS: Record<Lang, Strings> = {
       entries: (n) => `(${n} entries cited)`,
     },
   },
+  'zh-cn': zhCN,
   ja,
   ko,
 };
