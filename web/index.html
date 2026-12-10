@@ -32,6 +32,18 @@
         document.head.appendChild(m);
       }
     </script>
+    <script>
+      // Visits are counted on the live site only: not on this machine, and not on the preview copy.
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && location.hostname.indexOf('preview-') !== 0) {
+        var g = document.createElement('script');
+        g.async = true;
+        g.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-M9HXJVKN';
+        document.head.appendChild(g);
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
