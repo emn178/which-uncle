@@ -106,6 +106,8 @@ export function FamilyMap(props: {
   onFoldAll?: (fold: boolean) => void;
   /** Fold down to the relatives within this many steps of kinship. */
   onFoldWithin?: (within: number) => void;
+  /** The tool buttons carry long words (English): on a phone they go three to a row. */
+  wideTools?: boolean;
   /** Nicknames by person id, shown under the term. */
   names?: Record<string, string>;
   /** The block of the chart each person sits in; it fixes the arrangement. */
@@ -466,7 +468,7 @@ export function FamilyMap(props: {
         ))}
       </div>
 
-      <div className="map-tools" onPointerDown={(e) => e.stopPropagation()}>
+      <div className={`map-tools${props.wideTools ? ' wide' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
         <button className="zoom" onClick={() => zoomButton(1.3)} aria-label={labels.zoomIn} title={labels.zoomIn}>
           +
         </button>

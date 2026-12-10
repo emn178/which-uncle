@@ -467,6 +467,7 @@ export function App() {
         theirs={theirs}
         selected={selected}
         trail={passed}
+        wideTools={lang === 'en'}
         onSelect={select}
         folds={folds}
         foldsUp={foldsUp}

@@ -271,9 +271,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .credit { display: block; }
 
   /* the map buttons become one row along the bottom; pinch replaces + and − */
-  .map-tools { left: 8px; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom)); flex-direction: row; justify-content: center; flex-wrap: wrap; }
+  /* Six short words in one even row; long (English) words three to a row, so neither leaves a button alone. */
+  .map-tools { left: 8px; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 0.7fr 1fr 1fr 1fr 1.25fr 1.25fr; gap: 4px; }
+  .map-tools.wide { grid-template-columns: repeat(3, 1fr); }
   .map-tools .zoom { display: none; }
-  .map-tools button { height: 36px; padding: 0 11px; border-radius: 999px; white-space: nowrap; }
+  .map-tools button { min-width: 0; height: 36px; padding: 0 2px; border-radius: 999px; white-space: nowrap; }
   .panel-open .map-tools { display: none; }
 
   .modal { padding: 0; place-items: end stretch; }
