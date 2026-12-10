@@ -11,3 +11,6 @@ amplify_outputs*
 
 .secrets/
 /amplify.local.json
+
+# Submission drafts stay out of the repository.
+/submission/
