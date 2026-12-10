@@ -1,4 +1,5 @@
 import { label, spellOut } from './engine.ts';
+import { chainParts } from './join.ts';
 import type { Age, Family, Label, Pack, Rel, Sex, Step } from './engine.ts';
 
 // Working a term out from the relationship alone, said link by link:
@@ -151,7 +152,7 @@ export function work(pack: Pack, links: Link[], egoSex: Sex, limit = 8): Reading
       const key = `${m.label.term}|${m.back.term}|${m.age ?? ''}|${codeOf(path)}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ path: spellOut(pack, asSteps(path)), age: m.age, label: m.label, back: m.back, links: toLinks(m.filled) });
+      out.push({ path: spellOut(pack, asSteps(path), egoSex), age: m.age, label: m.label, back: m.back, links: toLinks(m.filled) });
     }
   }
   return out.slice(0, limit);
@@ -168,6 +169,9 @@ function vocabulary(packs: Pack[]): Map<string, Link> {
     ['b', { rel: 'B' }, 'M'], ['z', { rel: 'Z' }, 'M'],
     ['eb', { rel: 'B', age: 'e' }, 'M'], ['yb', { rel: 'B', age: 'y' }, 'M'], ['ez', { rel: 'Z', age: 'e' }, 'M'], ['yz', { rel: 'Z', age: 'y' }, 'M'],
     ['h', { rel: 'H' }, 'F'], ['w', { rel: 'W' }, 'M'],
+    // Where the word depends on who is speaking (Korean 형 and 오빠), a woman's words are known too.
+    ['eb', { rel: 'B', age: 'e' }, 'F'], ['yb', { rel: 'B', age: 'y' }, 'F'], ['ez', { rel: 'Z', age: 'e' }, 'F'], ['yz', { rel: 'Z', age: 'y' }, 'F'],
+    ['f', { rel: 'F' }, 'F'], ['m', { rel: 'M' }, 'F'], ['s', { rel: 'S' }, 'F'], ['d', { rel: 'D' }, 'F'],
   ];
   for (const pack of packs) {
     for (const [link, hop, sex] of hops) {
@@ -178,7 +182,7 @@ function vocabulary(packs: Pack[]): Map<string, Link> {
       add(pack.words[(hop.age ?? '') + hop.rel]);
       if (l.status !== 'exact') continue;
       add(l.term);
-      for (const r of l.rules) [r.formal, ...(r.address ?? []), ...(r.variants ?? [])].forEach(add);
+      for (const r of l.rules) [r.reading, r.formal, ...(r.address ?? []), ...(r.variants ?? [])].forEach(add);
     }
   }
   return words;
@@ -190,7 +194,7 @@ const vocab = new WeakMap<Pack[], Map<string, Link>>();
 export function readChain(packs: Pack[], text: string, extra: Record<string, Link> = {}): Link[] | null {
   let words = vocab.get(packs);
   if (!words) vocab.set(packs, (words = vocabulary(packs)));
-  const parts = norm(text).split(/的|'s /).map((p) => p.trim()).filter(Boolean);
+  const parts = chainParts(packs, norm(text));
   if (!parts.length) return null;
   const out: Link[] = [];
   for (const part of parts) {

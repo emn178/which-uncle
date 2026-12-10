@@ -1,6 +1,9 @@
 // Where each term comes from. Rules cite these keys; see research/kin-terms-research.md
 // for what each source says, the disagreements between them, and how each was opened.
 
+import { JA_DICTIONARIES, JA_SOURCES } from './packs/ja-JP.sources.ts';
+import { KO_DICTIONARIES, KO_PREFIXES, KO_SOURCES } from './packs/ko-KR.sources.ts';
+
 export interface Source {
   title: string;
   url: string;
@@ -27,6 +30,8 @@ export const SOURCES: Record<string, Source> = {
   E7: { title: 'The Legal Genealogist: Of greats and grands', url: 'https://www.legalgenealogist.com/2019/02/26/of-greats-and-grands' },
   E8: { title: 'Wikipedia: Cousin', url: 'https://en.wikipedia.org/wiki/Cousin' },
   E9: { title: 'Wikipedia: Sibling-in-law', url: 'https://en.wikipedia.org/wiki/Sibling-in-law' },
+  ...JA_SOURCES,
+  ...KO_SOURCES,
 };
 
 /** Dictionaries cited entry by entry ("R:伯父"), for listing them as a whole. */
@@ -37,6 +42,8 @@ export const DICTIONARIES: Record<string, Source> = {
   K: { title: 'Wiktionary', url: 'https://en.wiktionary.org/' },
   E1: { title: 'American Heritage Dictionary, 5th ed.', url: 'https://www.ahdictionary.com/' },
   E10: { title: 'Wiktionary', url: 'https://en.wiktionary.org/' },
+  ...JA_DICTIONARIES,
+  ...KO_DICTIONARIES,
 };
 
 /** Everything a set of rules cites: whole sources, and dictionaries with how many entries. */
@@ -68,6 +75,7 @@ const PREFIXES: Partial<Record<string, (word: string) => Source>> = {
   E1: (w) => ({ title: `American Heritage Dictionary: ${w}`, url: `https://www.ahdictionary.com/word/search.html?q=${encodeURIComponent(w)}` }),
   // Wiktionary (English entries)
   E10: (w) => ({ title: `Wiktionary: ${w}`, url: `https://en.wiktionary.org/wiki/${encodeURIComponent(w)}` }),
+  ...KO_PREFIXES,
 };
 
 /** Resolves a key such as "T1" or "R:伯父"; undefined when the key is unknown. */

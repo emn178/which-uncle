@@ -27,7 +27,7 @@ const modeInAddress = (): Mode => (window.location.hash === '#mine' ? 'mine' : '
 /** `?lang=en` or `?lang=zh` in the address decides the language; without it the browser's does. */
 const langInAddress = (): Lang | undefined => {
   const asked = new URLSearchParams(window.location.search).get('lang');
-  return asked === 'en' || asked === 'zh' ? asked : undefined;
+  return LANGS.find((l) => l === asked);
 };
 
 const SHARE_ID = new URLSearchParams(window.location.search).get('f') ?? '';
@@ -36,6 +36,8 @@ const SHARE_ID = new URLSearchParams(window.location.search).get('f') ?? '';
 const STANDARD: MyFamily = { family: chartFamily, rootOf: (id) => id, canAdd: () => [] };
 import { enUS } from '../../kinship/src/packs/en-US.ts';
 import { zhTW } from '../../kinship/src/packs/zh-TW.ts';
+import { jaJP } from '../../kinship/src/packs/ja-JP.ts';
+import { koKR } from '../../kinship/src/packs/ko-KR.ts';
 import { resolveSource } from '../../kinship/src/sources.ts';
 import { folding, foldsWithin } from '../../kinship/src/fold.ts';
 import { search, searchChain, searchIndex } from '../../kinship/src/search.ts';
@@ -43,12 +45,28 @@ import { readChain, trail, work } from '../../kinship/src/chain.ts';
 import type { Reading } from '../../kinship/src/chain.ts';
 import { About } from './About.tsx';
 import { FamilyMap } from './FamilyMap.tsx';
-import { STRINGS } from './strings.ts';
+import { LANGS, STRINGS, TAGS } from './strings.ts';
 import type { Lang } from './strings.ts';
+import { chainParts } from '../../kinship/src/join.ts';
+import type { Link } from '../../kinship/src/chain.ts';
 
-const PACKS: Record<string, Pack> = { 'zh-TW': zhTW, 'en-US': enUS };
+const PACKS: Record<string, Pack> = { 'zh-TW': zhTW, 'en-US': enUS, 'ja-JP': jaJP, 'ko-KR': koKR };
 const ALL_PACKS = Object.values(PACKS);
-const termLang = (pack: Pack) => (pack.id === 'zh-TW' ? 'zh-Hant' : 'en');
+const termLang = (pack: Pack) => TAGS[LANGS.find((l) => STRINGS[l].packId === pack.id) ?? 'en'];
+/** The heading for how a term is read aloud, where its writing does not say. */
+const READ_AS: Record<Lang, string> = { zh: '讀音', en: 'Read as', ja: '読み', ko: '읽기' };
+const sexOf = (family: Family, id: string) => family.people.find((p) => p.id === id)?.sex;
+/** The language the browser asks for, when the address does not say. */
+const browserLang = (): Lang => {
+  const asked = navigator.language.toLowerCase();
+  return asked.startsWith('zh') ? 'zh' : asked.startsWith('ja') ? 'ja' : asked.startsWith('ko') ? 'ko' : 'en';
+};
+/** Every word the link buttons write, in every language, so a chain built by pressing reads back in any of them. */
+const LINK_WORDS: Record<string, Link> = Object.fromEntries([
+  ...LANGS.flatMap((l) => STRINGS[l].calc.links.map(([link, word]) => [word.toLowerCase(), link] as [string, Link])),
+  ['另一半', 'sp'],
+  ['spouse', 'sp'],
+]);
 
 /** The chart with me as a man or a woman; my spouse flips with me. */
 function withSex(family: Family, sex: Sex): Family {
@@ -63,7 +81,7 @@ function withSex(family: Family, sex: Sex): Family {
 }
 
 export function App() {
-  const [lang, setLangState] = useState<Lang>(() => langInAddress() ?? (navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en'));
+  const [lang, setLangState] = useState<Lang>(() => langInAddress() ?? browserLang());
   /** Choosing a language writes it into the address, so a reload or a copied link keeps it. */
   const setLang = (next: Lang) => {
     setLangState(next);
@@ -131,7 +149,7 @@ export function App() {
   const egoName = useMemo(() => (ego === ME ? '' : labelFor(family, ME, ego, pack).term), [family, ego, pack]);
 
   useEffect(() => {
-    document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
+    document.documentElement.lang = TAGS[lang];
   }, [lang]);
 
   // Folded branches: the chart draws only who is left; the terms still come from the whole family.
@@ -376,34 +394,41 @@ export function App() {
   const hits = useMemo(() => {
     const direct = search(index, asked, 30);
     // Nothing by that name: try it as a chain, 老婆的爸爸 or wife's father.
-    return direct.length ? direct : searchChain(family, ego, ALL_PACKS, asked, 30);
+    if (direct.length) return direct;
+    const chained = searchChain(family, ego, ALL_PACKS, asked, 30);
+    if (chained.length) return chained;
+    // A chain built with the buttons may use a word no one is called by (配偶者, 형·오빠):
+    // the people it ends at are found by walking the links themselves.
+    const links = readChain(ALL_PACKS, asked, LINK_WORDS);
+    if (!links || links.length < 2) return chained;
+    const steps = trail(family, ego, links);
+    return steps.length === links.length ? steps[steps.length - 1].map((id) => ({ id, matched: asked.trim(), rank: 0 })) : chained;
   }, [index, asked, family, ego]);
   // The same words worked out as a relationship, whether or not the chart draws the person.
   const readings = useMemo(() => {
-    const links = readChain(ALL_PACKS, asked, { 另一半: 'sp', spouse: 'sp' });
+    const links = readChain(ALL_PACKS, asked, LINK_WORDS);
     if (!links || (links.length < 2 && hits.length > 0)) return [];
     return work(pack, links, family.people.find((p) => p.id === ego)?.sex ?? 'M');
   }, [asked, hits, pack, family, ego]);
   // The people the words so far pass through on the chart, lit up as the relationship is built.
   const passed = useMemo(() => {
-    const links = asked.trim() ? readChain(ALL_PACKS, asked, { 另一半: 'sp', spouse: 'sp' }) : null;
+    const links = asked.trim() ? readChain(ALL_PACKS, asked, LINK_WORDS) : null;
     return links ? trail(family, ego, links).map((ids) => ids.filter((id) => !hidden.has(id))).filter((ids) => ids.length) : [];
   }, [asked, family, ego, hidden]);
   /** Builds the relationship up a word at a time, for those who would rather press than type. */
   const addWord = (word: string) =>
     setQuery((q) => {
-      const said = q.trim().replace(/(的|'s)$/, '').trim();
+      const said = chainParts(ALL_PACKS, q).join(pack.joiner);
       return said ? said + pack.joiner + word : word;
     });
   const dropWord = () =>
     setQuery((q) => {
-      const parts = q.trim().split(/的|'s /).filter((p) => p.trim());
-      return parts.slice(0, -1).join(pack.joiner);
+      return chainParts(ALL_PACKS, q).slice(0, -1).join(pack.joiner);
     });
   // A word that leads nowhere new is switched off: my wife's husband is me again,
   // and pressing it over and over would only go round in circles.
   const deadEnds = useMemo(() => {
-    const said = query.trim() ? readChain(ALL_PACKS, query, { 另一半: 'sp', spouse: 'sp' }) : [];
+    const said = query.trim() ? readChain(ALL_PACKS, query, LINK_WORDS) : [];
     const out = new Set<string>();
     if (!said) return out;
     const egoSex = family.people.find((p) => p.id === ego)?.sex ?? 'M';
@@ -467,7 +492,7 @@ export function App() {
         theirs={theirs}
         selected={selected}
         trail={passed}
-        wideTools={lang === 'en'}
+        wideTools={lang !== 'zh'}
         onSelect={select}
         folds={folds}
         foldsUp={foldsUp}
@@ -495,13 +520,13 @@ export function App() {
         <header className="bar" ref={side}>
           <div className="bar-top">
             <h1>{t.title}</h1>
-            <div className="seg" role="group" aria-label="Language">
-              {(['zh', 'en'] as Lang[]).map((l) => (
-                <button key={l} className={lang === l ? 'on' : ''} aria-pressed={lang === l} onClick={() => setLang(l)}>
+            <select className="lang" aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+              {LANGS.map((l) => (
+                <option key={l} value={l} lang={TAGS[l]}>
                   {STRINGS[l].switchLabel}
-                </button>
+                </option>
               ))}
-            </div>
+            </select>
             <button
               className={`icon settings-toggle${settings ? ' on' : ''}`}
               onClick={() => setSettings(!settings)}
@@ -635,7 +660,7 @@ export function App() {
               enterKeyHint="search"
             />
             {!query && !mineMode && (
-              <button className="try" onClick={() => setQuery('uncle')}>
+              <button className="try" onClick={() => setQuery(t.tryWord)}>
                 {t.tryShort}
               </button>
             )}
@@ -648,7 +673,7 @@ export function App() {
           {
             // Pressing keeps the typing place, so words can be pressed and typed in turn.
             // On a phone the row only shows while searching, to leave the chart its room.
-            <div className={`links${searching || query ? ' open' : ''}${lang === 'en' ? ' wide' : ''}`} onMouseDown={(e) => e.preventDefault()}>
+            <div className={`links${searching || query ? ' open' : ''}${t.calc.links.length <= 8 ? ' wide' : ''}`} onMouseDown={(e) => e.preventDefault()}>
               {t.calc.links.map(([rel, word]) => (
                 <button key={rel} disabled={deadEnds.has(rel)} onClick={() => addWord(word)}>
                   {word}
@@ -696,7 +721,7 @@ export function App() {
             <ul>
               {hits.map((h) => {
                 const term = mine.get(h.id)!.term;
-                const path = spellOut(pack, relate(family, ego, h.id)!);
+                const path = spellOut(pack, relate(family, ego, h.id)!, sexOf(family, ego));
                 return (
                   <li key={h.id}>
                     <button className={selected === h.id ? 'on' : ''} onClick={() => pick(h.id)}>
@@ -716,7 +741,7 @@ export function App() {
             <button className="close" onClick={() => setSelected('')} aria-label={t.close} title={t.close}>
               ×
             </button>
-            <h2>{selected === ego ? t.me : spellOut(pack, steps!)}</h2>
+            <h2>{selected === ego ? t.me : spellOut(pack, steps!, sexOf(family, ego))}</h2>
             {canEdit && (
               <label className="nickname">
                 {selected === ego ? t.edit.nicknameMine : t.edit.nicknameTheirs}
@@ -792,7 +817,7 @@ export function App() {
             ) : (
               <>
                 {t.explain} {t.tryUncle[0]}
-                <button className="linkish" onClick={() => setQuery('uncle')}>
+                <button className="linkish" onClick={() => setQuery(t.tryWord)}>
                   {t.tryUncle[1]}
                 </button>
                 {t.tryUncle[2]}
@@ -841,7 +866,7 @@ function Pair(props: { family: Family; ego: string; pack: Pack; lang: Lang; sele
       <Direction title={t.iCall} pack={pack} lang={lang} result={labelFor(family, ego, selected, pack)} />
       <p className="relation">
         {t.iAmTheir}
-        <b lang={termLang(pack)}>{spellOut(pack, relate(family, selected, ego)!)}</b>
+        <b lang={termLang(pack)}>{spellOut(pack, relate(family, selected, ego)!, sexOf(family, selected))}</b>
       </p>
       <Direction title={t.theyCall} pack={pack} lang={lang} result={labelFor(family, selected, ego, pack)} />
     </section>
@@ -857,7 +882,7 @@ function Direction({ title, pack, lang, result }: { title: string; pack: Pack; l
         {result.term}
       </p>
       {result.plain && (
-        <p className="hint" lang={lang === 'zh' ? undefined : 'en'}>
+        <p className="hint" lang={TAGS[lang]}>
           {t.ranked(result.plain)}
         </p>
       )}
@@ -873,8 +898,9 @@ function Direction({ title, pack, lang, result }: { title: string; pack: Pack; l
 
 function RuleDetail({ rule, pack, lang }: { rule: Rule; pack: Pack; lang: Lang }) {
   const t = STRINGS[lang];
-  const sep = pack.id === 'zh-TW' ? '、' : ', ';
+  const sep = pack.id === 'zh-TW' || pack.id === 'ja-JP' ? '、' : ', ';
   const rows: [string, string, boolean][] = [];
+  if (rule.reading) rows.push([READ_AS[lang], rule.reading, true]);
   const spoken = (rule.address ?? []).filter((a) => a !== rule.term);
   if (rule.byName) rows.push([t.toFace, [t.byName, ...spoken].join(sep), false]);
   else if (spoken.length) rows.push([t.toFace, spoken.join(sep), true]);

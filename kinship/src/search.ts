@@ -1,4 +1,5 @@
 import { label, labelAll, relate, spellOut } from './engine.ts';
+import { chainParts } from './join.ts';
 import type { Family, Pack } from './engine.ts';
 
 // Finding people on the chart by a word for them: any term, spoken form, written form
@@ -34,9 +35,13 @@ export function searchIndex(family: Family, egoId: string, packs: Pack[]): Searc
       // 堂伯／堂叔 and "a / b" hold several words.
       for (const part of l.term.split(/／| \/ /)) add(part);
       add(l.term);
-      for (const r of l.rules) [r.term, r.formal, ...(r.address ?? []), ...(r.variants ?? [])].forEach(add);
+      for (const r of l.rules) [r.term, r.reading, r.formal, ...(r.address ?? []), ...(r.variants ?? [])].forEach(add);
       const steps = relate(family, egoId, id);
-      if (steps) add(spellOut(pack, steps));
+      if (steps) {
+        // Said either way round, so 어머니의 오빠 and the neutral wording both find the person.
+        add(spellOut(pack, steps, family.people.find((p) => p.id === egoId)?.sex));
+        add(spellOut(pack, steps));
+      }
     }
   }
   return [...out].map(([id, names]) => ({ id, names: [...names].map(([key, text]) => ({ key, text })) }));
@@ -121,7 +126,7 @@ function linksFrom(family: Family, from: string, packs: Pack[]) {
  * Returns the people it ends on; empty when the query is one word or a link is not found.
  */
 export function searchChain(family: Family, egoId: string, packs: Pack[], query: string, limit = 20): SearchHit[] {
-  const parts = norm(query).split(/的|'s /).map((p) => p.trim()).filter(Boolean);
+  const parts = chainParts(packs, norm(query));
   if (parts.length < 2) return [];
   let at = [egoId];
   for (const part of parts) {

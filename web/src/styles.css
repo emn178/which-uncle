@@ -129,6 +129,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .viewpoint b { font-weight: 700; }
 .view-as { display: block; width: 100%; margin-top: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; color: var(--accent); background: var(--card); border: 1.5px solid var(--accent); border-radius: 999px; }
 .view-as:hover { color: #fff; background: var(--accent); }
+.bar-top select.lang { flex: none; font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); }
 .compare select { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
 
 .search { position: relative; display: flex; gap: 6px; }

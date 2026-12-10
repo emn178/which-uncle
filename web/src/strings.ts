@@ -1,7 +1,14 @@
 import type { Link } from '../../kinship/src/chain.ts';
-export type Lang = 'zh' | 'en';
+import { ja } from './strings-ja.ts';
+import { ko } from './strings-ko.ts';
 
-interface Strings {
+export type Lang = 'zh' | 'en' | 'ja' | 'ko';
+/** In the order the language picker lists them. */
+export const LANGS: Lang[] = ['zh', 'en', 'ja', 'ko'];
+/** The language tag of each interface language, and of each kinship system's own words. */
+export const TAGS: Record<Lang, string> = { zh: 'zh-Hant', en: 'en', ja: 'ja', ko: 'ko' };
+
+export interface Strings {
   /** Kinship system this interface language is bound to. */
   packId: string;
   switchLabel: string;
@@ -13,6 +20,8 @@ interface Strings {
   /** Before, the link, after: an example search that shows the five uncles. */
   tryUncle: [string, string, string];
   tryShort: string;
+  /** What that example searches for. */
+  tryWord: string;
   sides: { paternal: string; maternal: string; spouse: string; self: string; other: string };
   /** Looking at the family as someone else. */
   viewAs: string;
@@ -116,8 +125,9 @@ export const STRINGS: Record<Lang, Strings> = {
     title: '叫人 Which Uncle?',
     compare: '對照',
     noCompare: '不對照',
-    packNames: { 'zh-TW': '台灣華語', 'en-US': '美式英語' },
+    packNames: { 'zh-TW': '台灣華語', 'en-US': '美式英語', 'ja-JP': '日語', 'ko-KR': '韓語' },
     explain: '深色那格是「我」。點任何一格，看我怎麼叫對方、對方怎麼叫我。',
+    tryWord: 'uncle',
     tryShort: '試試 uncle',
     tryUncle: ['英文一個 uncle，華語有五種叫法：', '搜尋 uncle', ' 看看。'],
     close: '關閉',
@@ -235,7 +245,7 @@ export const STRINGS: Record<Lang, Strings> = {
         {
           h: '資料怎麼來的',
           p: [
-            '稱謂由 AI 依公開來源逐條查對後整理：以教育部的辭典和附錄的親屬稱呼表為主，再用維基百科、Wiktionary 等交叉比對。沒有經過語言學者審閱，可能有錯。',
+            '稱謂由 AI 依公開來源逐條查對後整理：華語以教育部的辭典和附錄的親屬稱呼表為主，日語和韓語以各自的辭典和官方用語指引為主，再用維基百科、Wiktionary 等交叉比對。沒有經過語言學者審閱，可能有錯。',
             '來源之間說法不一的稱呼會照實標示「說法不一」並列出其他說法；查不到確立稱呼的關係不會硬湊一個詞，而是直接寫出關係。',
           ],
         },
@@ -243,7 +253,7 @@ export const STRINGS: Record<Lang, Strings> = {
           h: '收錄範圍與限制',
           list: [
             '三等親以內完整收錄；四等親只收常見的一部分。',
-            '目前只有台灣華語和美式英語。台語、客語、原住民族語的稱謂各有系統，尚未收錄；華語口語中常見、源自台語的叫法（阿公、阿嬤、阿祖、丈公）列在「當面叫」或「也可以叫」。',
+            '目前收錄台灣華語、美式英語、日語和韓語。台語、客語、原住民族語的稱謂各有系統，尚未收錄；華語口語中常見、源自台語的叫法（阿公、阿嬤、阿祖、丈公）列在「當面叫」或「也可以叫」。',
             '辭典標為北方或中國大陸用法的詞（姥姥、大爺、嬸子等）沒有收。',
             '實際叫法因家庭和地區而異，常常還會加上排行（大伯、二舅、小阿姨）。圖上是通行的說法，不是唯一正確的說法。',
             '繼親、收養、同父異母等關係尚未收錄。',
@@ -268,8 +278,9 @@ export const STRINGS: Record<Lang, Strings> = {
     title: 'Which Uncle? 叫人',
     compare: 'Compare with',
     noCompare: 'Nothing',
-    packNames: { 'zh-TW': 'Taiwanese Mandarin', 'en-US': 'American English' },
+    packNames: { 'zh-TW': 'Taiwanese Mandarin', 'en-US': 'American English', 'ja-JP': 'Japanese', 'ko-KR': 'Korean' },
     explain: 'The dark box is me. Tap any box to see what I call them and what they call me.',
+    tryWord: 'uncle',
     tryShort: 'Try “uncle”',
     tryUncle: ['One English word, five in Mandarin: ', 'search “uncle”', '.'],
     close: 'Close',
@@ -387,7 +398,7 @@ export const STRINGS: Record<Lang, Strings> = {
         {
           h: 'Where the terms come from',
           p: [
-            'The terms were compiled by AI, checked entry by entry against public sources: Taiwan Ministry of Education dictionaries and their kinship tables for Mandarin, the American Heritage Dictionary and genealogical references for English, cross-checked with Wikipedia and Wiktionary. No linguist has reviewed them, and there may be mistakes.',
+            'The terms were compiled by AI, checked entry by entry against public sources: Taiwan Ministry of Education dictionaries and their kinship tables for Mandarin, the American Heritage Dictionary and genealogical references for English, dictionaries and official usage guides for Japanese and Korean, cross-checked with Wikipedia and Wiktionary. No linguist has reviewed them, and there may be mistakes.',
             'Where sources disagree, the term is marked as contested and the alternatives are listed. Where no established term was found, the relationship is spelled out rather than given an invented word.',
           ],
         },
@@ -395,7 +406,7 @@ export const STRINGS: Record<Lang, Strings> = {
           h: 'Coverage and limits',
           list: [
             'Relatives up to the third degree are complete; the fourth degree is partly covered.',
-            'Only Taiwanese Mandarin and American English so far. Taiwanese Hokkien, Hakka and Indigenous languages have systems of their own and are not included yet.',
+            'Taiwanese Mandarin, American English, Japanese and Korean so far. Taiwanese Hokkien, Hakka and Indigenous languages have systems of their own and are not included yet.',
             'Mandarin forms that dictionaries label as northern or mainland usage are left out.',
             'Real families vary, and Mandarin speakers often add birth order (大伯, 二舅). The chart shows common usage, not the only correct one.',
             'Step-, adoptive and half relations are not covered yet.',
@@ -414,4 +425,6 @@ export const STRINGS: Record<Lang, Strings> = {
       entries: (n) => `(${n} entries cited)`,
     },
   },
+  ja,
+  ko,
 };

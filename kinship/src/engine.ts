@@ -67,6 +67,8 @@ export interface Rule {
   address?: string[];
   /** True when the convention is to use the person's name, not a kin term. */
   byName?: boolean;
+  /** How `term` is read aloud, where the writing does not say: 伯父 and 叔父 are both おじ. */
+  reading?: string;
   /** Formal or written form, when different from `term`. */
   formal?: string;
   /** Other accepted forms. */
@@ -93,6 +95,11 @@ export interface Pack {
   rules: Rule[];
   /** Words for spelling out a path no rule covers, keyed by Rel or age+Rel (eB). */
   words: Record<string, string>;
+  /**
+   * Words that depend on whose relative it is, keyed like `words`: Korean says 형 for a
+   * man's elder brother and 오빠 for a woman's. Used where that person's sex is known.
+   */
+  wordsFrom?: Partial<Record<Sex, Record<string, string>>>;
   /** Words for first, second, third … in front of a ranked term. Without them nothing is ranked. */
   ordinals?: string[];
   /** Joins the words, e.g. "'s " or "的". */
@@ -307,9 +314,21 @@ function matchScore(rule: Rule, steps: Step[], egoSex: Sex, loose: boolean): num
   return score;
 }
 
-/** Spells a path out word by word, e.g. father's older brother's wife. */
-export function spellOut(pack: Pack, steps: Step[]): string {
-  return steps.map((s) => pack.words[(s.age ?? '') + s.rel] ?? pack.words[s.rel]).join(pack.joiner);
+const SEX_OF: Record<Rel, Sex> = { F: 'M', B: 'M', S: 'M', H: 'M', M: 'F', Z: 'F', D: 'F', W: 'F' };
+
+/** The plain word for one step, as said of a relative of a man or of a woman when that is known. */
+function wordFor(pack: Pack, s: Step, from?: Sex): string {
+  const key = (s.age ?? '') + s.rel;
+  const own = from ? pack.wordsFrom?.[from] : undefined;
+  return own?.[key] ?? pack.words[key] ?? own?.[s.rel] ?? pack.words[s.rel];
+}
+
+/**
+ * Spells a path out word by word, e.g. father's older brother's wife. Each word is said
+ * of the person before it on the path; `egoSex` is who the first one is said of.
+ */
+export function spellOut(pack: Pack, steps: Step[], egoSex?: Sex): string {
+  return steps.map((s, i) => wordFor(pack, s, i ? SEX_OF[steps[i - 1].rel] : egoSex)).join(pack.joiner);
 }
 
 /**
@@ -322,7 +341,7 @@ export function describe(pack: Pack, steps: Step[], egoSex: Sex): string {
   let i = 0;
   while (i < steps.length) {
     let used = 1;
-    let text = spellOut(pack, [steps[i]]);
+    let text = wordFor(pack, steps[i], i ? SEX_OF[steps[i - 1].rel] : egoSex);
     for (let n = steps.length - i; n >= 2; n--) {
       const part = steps.slice(i, i + n);
       let best: Rule | undefined;
