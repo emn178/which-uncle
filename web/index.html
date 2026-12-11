@@ -23,6 +23,14 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Father’s sister’s husband in five languages: 姑丈, 姑父, uncle, おじ, 고모부" />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      /* The words a search engine reads are in the page before the app starts. A visitor whose
+         browser is about to draw the app does not see them flash by; one without scripts does. */
+      .js #root > main { visibility: hidden; }
+    </style>
+    <script>
+      document.documentElement.className += ' js';
+    </script>
     <script>
       // A family opened from a share link is private, and the preview site is a copy: neither belongs in search results.
       var shared = /[?&]f=/.test(location.search);
