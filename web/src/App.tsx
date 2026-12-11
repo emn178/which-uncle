@@ -635,6 +635,9 @@ export function App() {
           {shared ? (
             <p className="viewpoint shared">
               <span>{t.account.sharedBanner}</span>
+              <a className="linkish" href={`/${lang}/`}>
+                {t.account.sharedChart}
+              </a>
               <a className="linkish" href={`/${lang}/#mine`}>
                 {t.account.sharedMine}
               </a>

@@ -25,19 +25,29 @@
     <meta name="twitter:card" content="summary_large_image" />
     <script>
       // A family opened from a share link is private, and the preview site is a copy: neither belongs in search results.
-      if (/[?&]f=/.test(location.search) || location.hostname.indexOf('preview-') === 0) {
+      var shared = /[?&]f=/.test(location.search);
+      if (shared || location.hostname.indexOf('preview-') === 0) {
         var m = document.createElement('meta');
         m.name = 'robots';
         m.content = 'noindex';
         document.head.appendChild(m);
       }
+      // The code in a share link opens the family to whoever holds it, so it is told to no one:
+      // the next page learns only which site the visitor came from, not the address with the code.
+      if (shared) {
+        var r = document.createElement('meta');
+        r.name = 'referrer';
+        r.content = 'origin';
+        document.head.appendChild(r);
+      }
     </script>
     <script>
       // Visits are counted on the live site only: not on this machine, and not on the preview copy.
+      // A page opened from a share link is not counted at all, so its address never reaches the statistics.
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && location.hostname.indexOf('preview-') !== 0) {
+      if (!shared && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && location.hostname.indexOf('preview-') !== 0) {
         var g = document.createElement('script');
         g.async = true;
         g.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-M9HXJVKN';

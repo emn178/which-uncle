@@ -62,6 +62,7 @@ export interface Strings {
     useCloud: string;
     sharedBanner: string;
     sharedMine: string;
+    sharedChart: string;
     sharedMissing: string;
     sharedLoading: string;
     sharedIntro: string;
@@ -190,6 +191,7 @@ export const STRINGS: Record<Lang, Strings> = {
       useCloud: '這個帳號在雲端已經有一份家族圖。\n\n按「確定」：改用雲端那一份（這台裝置上目前的會被取代）。\n按「取消」：保留這台裝置上的，並覆蓋雲端那一份。',
       sharedBanner: '這是家人分享的家族圖，只能看不能改。',
       sharedMine: '建立我自己的',
+      sharedChart: '看標準圖',
       sharedLoading: '正在打開家人分享的家族圖…',
       sharedMissing: '這個分享連結已經失效，或是網址不完整。',
       sharedIntro: '點圖上的你自己，再按「換成這個人的角度看」，就能看到你該怎麼叫每個人。',
@@ -281,6 +283,10 @@ export const STRINGS: Record<Lang, Strings> = {
             '繼親、收養、同父異母等關係尚未收錄。',
           ],
         },
+        {
+          h: '造訪統計',
+          p: ['本站使用 Google Analytics 統計造訪人次和瀏覽的頁面，用來了解網站怎麼被使用。家人分享的家族圖頁面不納入統計。'],
+        },
       ],
       confTitle: '可信度是什麼意思',
       confMeaning: {
@@ -352,6 +358,7 @@ export const STRINGS: Record<Lang, Strings> = {
       useCloud: 'This account already has a family chart online.\n\nOK: use the online one (it replaces what is on this device).\nCancel: keep what is on this device and overwrite the online one.',
       sharedBanner: 'A family chart shared with you. You can look, not change it.',
       sharedMine: 'Make my own',
+      sharedChart: 'Standard chart',
       sharedLoading: 'Opening the family chart shared with you…',
       sharedMissing: 'This share link no longer works, or the address is incomplete.',
       sharedIntro: 'Tap yourself on the chart, then “See the family as this person”, to see what you call everyone.',
@@ -442,6 +449,10 @@ export const STRINGS: Record<Lang, Strings> = {
             'Real families vary, and Mandarin speakers often add birth order (大伯, 二舅). The chart shows common usage, not the only correct one.',
             'Step-, adoptive and half relations are not covered yet.',
           ],
+        },
+        {
+          h: 'Visit statistics',
+          p: ['This site uses Google Analytics to count visits and the pages viewed, to see how the site is used. Pages opened from a family’s share link are not counted.'],
         },
       ],
       confTitle: 'What the confidence levels mean',

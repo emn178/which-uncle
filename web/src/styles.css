@@ -223,6 +223,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pill { flex: none; padding: 4px 12px; font-size: 12.5px; font-weight: 600; color: var(--accent); background: var(--card); border: 1.5px solid var(--accent); border-radius: 999px; white-space: nowrap; }
 .pill:hover { color: #fff; background: var(--accent); }
 .viewpoint.shared a { flex: none; }
+.viewpoint.shared span { flex: 1 1 100%; }
 .signin { width: min(400px, 100%); }
 .signin .lead { margin: 4px 0 14px; font-size: 14px; color: var(--muted); }
 .signin label { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); }
